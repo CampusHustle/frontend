@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  IconShieldAlert,
+  IconShieldCheck,
   IconClock,
   IconBan,
   IconCheck,
@@ -71,7 +71,7 @@ export default function ReportReviewPanel({ report, onSubmitReview, loading = fa
       <div className="flex items-center justify-between border-b pb-4">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
-            <IconShieldAlert className="w-5 h-5" />
+            <IconShieldCheck className="w-5 h-5" />
           </div>
           <div>
             <h3 className={`text-base font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>

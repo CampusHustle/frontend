@@ -5,6 +5,7 @@ import {
   IconUsers,
   IconFlag,
   IconTrash,
+  IconShieldCheck,
   IconSun,
   IconMoon,
   IconLogout,
@@ -66,7 +67,6 @@ function AdminLayoutInner({ children, onLogout, user }) {
     setSimulatedError(nextState)
   }
 
-  // Exactly 4 primary navigation tabs
   const navItems = [
     {
       id: 'dashboard',
@@ -81,8 +81,16 @@ function AdminLayoutInner({ children, onLogout, user }) {
       icon: IconUsers,
     },
     {
+      id: 'verifications',
+      label: 'Verification Queue',
+      path: '/admin/verifications',
+      icon: IconShieldCheck,
+      badge: 48,
+      badgeColor: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30',
+    },
+    {
       id: 'reports',
-      label: 'Reports',
+      label: 'Reports & Moderation',
       path: '/admin/reports',
       icon: IconFlag,
       badge: stats.pendingReports > 0 ? stats.pendingReports : null,
@@ -357,3 +365,5 @@ export default function AdminLayout(props) {
     </AdminThemeProvider>
   )
 }
+
+export { AdminLayout }

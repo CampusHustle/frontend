@@ -26,6 +26,8 @@ import VerificationQueueScreen from './admin/screens/VerificationQueueScreen.jsx
 import ReportsModerationScreen from './admin/screens/ReportsModerationScreen.jsx'
 import ReportDetailScreen from './admin/screens/ReportDetailScreen.jsx'
 import UserManagementScreen from './admin/screens/UserManagementScreen.jsx'
+import UserDetailScreen from './admin/screens/UserDetailScreen.jsx'
+import DeletionRequestsScreen from './admin/screens/DeletionRequestsScreen.jsx'
 import {
   logoutUser,
   updateCurrentUserProfile,
@@ -106,6 +108,7 @@ export function AppRoutes() {
       'admin-users': '/admin/users',
       'admin-verifications': '/admin/verifications',
       'admin-reports': '/admin/reports',
+      'admin-deletion-requests': '/admin/deletion-requests',
     }
     const path =
       routeMap[targetView] ||
@@ -387,11 +390,13 @@ export function AppRoutes() {
         >
           <Route index element={<DashboardOverviewScreen />} />
           <Route path="users" element={<UserManagementScreen />} />
+          <Route path="users/:id" element={<UserDetailScreen />} />
           <Route path="IconUsers" element={<Navigate to="/admin/users" replace />} />
           <Route path="verifications" element={<VerificationQueueScreen />} />
           <Route path="verification" element={<Navigate to="/admin/verifications" replace />} />
           <Route path="reports" element={<ReportsModerationScreen />} />
           <Route path="reports/:id" element={<ReportDetailScreen />} />
+          <Route path="deletion-requests" element={<DeletionRequestsScreen />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
