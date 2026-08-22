@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import {
   IconFlag,
-  IconSearch,
   IconChevronLeft,
   IconChevronRight,
   IconArrowRight,
@@ -47,6 +46,7 @@ export default function ReportsModerationScreen() {
   }, [statusFilter, reasonFilter, currentPage])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchReports()
   }, [fetchReports])
 
@@ -69,9 +69,8 @@ export default function ReportsModerationScreen() {
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Header Bar */}
       <div
-        className={`border p-6 rounded-3xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-          isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200'
-        }`}
+        className={`border p-6 rounded-3xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200'
+          }`}
       >
         <div>
           <div className="flex items-center gap-2">
@@ -89,9 +88,8 @@ export default function ReportsModerationScreen() {
 
         <div className="flex items-center gap-2 text-xs font-bold">
           <span
-            className={`px-3 py-1.5 rounded-xl border ${
-              isDark ? 'bg-slate-950 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-700'
-            }`}
+            className={`px-3 py-1.5 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-700'
+              }`}
           >
             Total Reports: <strong className={isDark ? 'text-white' : 'text-slate-900'}>{pagination.total}</strong>
           </span>
@@ -99,9 +97,8 @@ export default function ReportsModerationScreen() {
       </div>
 
       {/* Filter Tabs & Selectors */}
-      <div className={`p-4 border rounded-2xl grid grid-cols-1 sm:grid-cols-2 gap-3 ${
-        isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-white border-slate-200 shadow-xs'
-      }`}>
+      <div className={`p-4 border rounded-2xl grid grid-cols-1 sm:grid-cols-2 gap-3 ${isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-white border-slate-200 shadow-xs'
+        }`}>
         {/* Status Filter */}
         <select
           value={statusFilter}
@@ -109,9 +106,8 @@ export default function ReportsModerationScreen() {
             setStatusFilter(e.target.value)
             setCurrentPage(1)
           }}
-          className={`border rounded-xl px-3 py-2.5 text-xs outline-none font-semibold ${
-            isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'
-          }`}
+          className={`border rounded-xl px-3 py-2.5 text-xs outline-none font-semibold ${isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'
+            }`}
         >
           <option value="all">All Ticket Statuses (Pending, Review, Action, Dismissed)</option>
           <option value="pending">Pending Admin Review</option>
@@ -127,9 +123,8 @@ export default function ReportsModerationScreen() {
             setReasonFilter(e.target.value)
             setCurrentPage(1)
           }}
-          className={`border rounded-xl px-3 py-2.5 text-xs outline-none font-semibold ${
-            isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'
-          }`}
+          className={`border rounded-xl px-3 py-2.5 text-xs outline-none font-semibold ${isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'
+            }`}
         >
           <option value="all">All Report Reasons</option>
           <option value="no_show">Unexcused No Show</option>
@@ -181,23 +176,20 @@ export default function ReportsModerationScreen() {
         {!error && !loading && reports.map((report) => (
           <div
             key={report.id}
-            className={`border rounded-2xl p-5 transition-all space-y-3 ${
-              isDark ? 'bg-slate-900/90 border-slate-800 hover:border-slate-700' : 'bg-white border-slate-200 hover:border-slate-300 shadow-xs'
-            }`}
+            className={`border rounded-2xl p-5 transition-all space-y-3 ${isDark ? 'bg-slate-900/90 border-slate-800 hover:border-slate-700' : 'bg-white border-slate-200 hover:border-slate-300 shadow-xs'
+              }`}
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <span
-                  className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${
-                    statusBadgeStyle[report.status] || statusBadgeStyle.pending
-                  }`}
+                  className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${statusBadgeStyle[report.status] || statusBadgeStyle.pending
+                    }`}
                 >
                   {report.status?.replace('_', ' ')}
                 </span>
                 <span
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
-                    reasonBadgeStyle[report.reason] || reasonBadgeStyle.other
-                  }`}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${reasonBadgeStyle[report.reason] || reasonBadgeStyle.other
+                    }`}
                 >
                   {report.reason?.replace('_', ' ')}
                 </span>
@@ -212,9 +204,8 @@ export default function ReportsModerationScreen() {
 
             {/* Target & Reporter info */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className={`p-3 rounded-xl border flex items-center gap-3 ${
-                isDark ? 'bg-slate-950/70 border-slate-800' : 'bg-slate-50 border-slate-200'
-              }`}>
+              <div className={`p-3 rounded-xl border flex items-center gap-3 ${isDark ? 'bg-slate-950/70 border-slate-800' : 'bg-slate-50 border-slate-200'
+                }`}>
                 <div className="p-2 rounded-lg bg-rose-500/10 text-rose-500">
                   <IconSchool className="w-4 h-4" />
                 </div>
@@ -225,9 +216,8 @@ export default function ReportsModerationScreen() {
                 </div>
               </div>
 
-              <div className={`p-3 rounded-xl border flex items-center gap-3 ${
-                isDark ? 'bg-slate-950/70 border-slate-800' : 'bg-slate-50 border-slate-200'
-              }`}>
+              <div className={`p-3 rounded-xl border flex items-center gap-3 ${isDark ? 'bg-slate-950/70 border-slate-800' : 'bg-slate-50 border-slate-200'
+                }`}>
                 <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-500">
                   <IconUser className="w-4 h-4" />
                 </div>
@@ -268,9 +258,8 @@ export default function ReportsModerationScreen() {
 
       {/* Pagination */}
       {!error && !loading && reports.length > 0 && pagination.totalPages > 1 && (
-        <div className={`p-4 border rounded-2xl flex items-center justify-between text-xs ${
-          isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
-        }`}>
+        <div className={`p-4 border rounded-2xl flex items-center justify-between text-xs ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+          }`}>
           <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>
             Showing Page <strong className={isDark ? 'text-white' : 'text-slate-900'}>{pagination.page}</strong> of{' '}
             <strong className={isDark ? 'text-white' : 'text-slate-900'}>{pagination.totalPages}</strong>
@@ -280,18 +269,16 @@ export default function ReportsModerationScreen() {
             <button
               disabled={currentPage <= 1}
               onClick={() => setCurrentPage(currentPage - 1)}
-              className={`p-2 border rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ${
-                isDark ? 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-              }`}
+              className={`p-2 border rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ${isDark ? 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
             >
               <IconChevronLeft className="w-4 h-4" />
             </button>
             <button
               disabled={currentPage >= pagination.totalPages}
               onClick={() => setCurrentPage(currentPage + 1)}
-              className={`p-2 border rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ${
-                isDark ? 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-              }`}
+              className={`p-2 border rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ${isDark ? 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
             >
               <IconChevronRight className="w-4 h-4" />
             </button>

@@ -20,12 +20,13 @@ import NoteDetailPage from './pages/NoteDetailPage.jsx'
 import NotePaymentPage from './pages/NotePaymentPage.jsx'
 import LogoutWarningModal from './components/LogoutWarningModal.jsx'
 import FloatingAiAssistant from './components/FloatingAiAssistant.jsx'
-import { AdminLayout } from './admin/components/AdminLayout.jsx'
+import AdminLayout from './admin/components/AdminLayout.jsx'
 import DashboardOverviewScreen from './admin/screens/DashboardOverviewScreen.jsx'
 import VerificationQueueScreen from './admin/screens/VerificationQueueScreen.jsx'
 import ReportsModerationScreen from './admin/screens/ReportsModerationScreen.jsx'
 import ReportDetailScreen from './admin/screens/ReportDetailScreen.jsx'
 import UserManagementScreen from './admin/screens/UserManagementScreen.jsx'
+import DeletionRequestsScreen from './admin/screens/DeletionRequestsScreen.jsx'
 import {
   logoutUser,
   updateCurrentUserProfile,
@@ -106,6 +107,7 @@ export function AppRoutes() {
       'admin-users': '/admin/users',
       'admin-verifications': '/admin/verifications',
       'admin-reports': '/admin/reports',
+      'admin-deletion-requests': '/admin/deletion-requests',
     }
     const path =
       routeMap[targetView] ||
@@ -392,6 +394,7 @@ export function AppRoutes() {
           <Route path="verification" element={<Navigate to="/admin/verifications" replace />} />
           <Route path="reports" element={<ReportsModerationScreen />} />
           <Route path="reports/:id" element={<ReportDetailScreen />} />
+          <Route path="deletion-requests" element={<DeletionRequestsScreen />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import {
   IconTrash,
-  IconSearch,
   IconChevronLeft,
   IconChevronRight,
   IconRefresh,
@@ -59,6 +58,7 @@ export default function DeletionRequestsScreen() {
   }, [statusFilter, roleFilter, currentPage])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchRequests()
   }, [fetchRequests])
 
@@ -95,11 +95,10 @@ export default function DeletionRequestsScreen() {
       {/* Toast */}
       {toast && (
         <div
-          className={`p-4 rounded-xl border flex items-center justify-between text-xs font-bold shadow-lg animate-in slide-in-from-top-2 duration-200 ${
-            toast.type === 'error'
-              ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400'
-              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
-          }`}
+          className={`p-4 rounded-xl border flex items-center justify-between text-xs font-bold shadow-lg animate-in slide-in-from-top-2 duration-200 ${toast.type === 'error'
+            ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400'
+            : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+            }`}
         >
           <div className="flex items-center gap-2">
             {toast.type === 'error' ? <IconAlertTriangle className="w-4 h-4" /> : <IconCheck className="w-4 h-4" />}
@@ -113,9 +112,8 @@ export default function DeletionRequestsScreen() {
 
       {/* Header Bar */}
       <div
-        className={`border p-6 rounded-3xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-          isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200'
-        }`}
+        className={`border p-6 rounded-3xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200'
+          }`}
       >
         <div>
           <div className="flex items-center gap-2">
@@ -133,9 +131,8 @@ export default function DeletionRequestsScreen() {
 
         <div className="flex items-center gap-2 text-xs font-bold">
           <span
-            className={`px-3 py-1.5 rounded-xl border ${
-              isDark ? 'bg-slate-950 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-700'
-            }`}
+            className={`px-3 py-1.5 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-700'
+              }`}
           >
             Total Requests: <strong className={isDark ? 'text-white' : 'text-slate-900'}>{pagination.total}</strong>
           </span>
@@ -143,18 +140,16 @@ export default function DeletionRequestsScreen() {
       </div>
 
       {/* Filters */}
-      <div className={`p-4 border rounded-2xl grid grid-cols-1 sm:grid-cols-2 gap-3 ${
-        isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-white border-slate-200 shadow-xs'
-      }`}>
+      <div className={`p-4 border rounded-2xl grid grid-cols-1 sm:grid-cols-2 gap-3 ${isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-white border-slate-200 shadow-xs'
+        }`}>
         <select
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value)
             setCurrentPage(1)
           }}
-          className={`border rounded-xl px-3 py-2.5 text-xs outline-none font-semibold ${
-            isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'
-          }`}
+          className={`border rounded-xl px-3 py-2.5 text-xs outline-none font-semibold ${isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'
+            }`}
         >
           <option value="all">All Request Statuses (Pending, Approved, Rejected)</option>
           <option value="pending">Pending Approval Only</option>
@@ -168,9 +163,8 @@ export default function DeletionRequestsScreen() {
             setRoleFilter(e.target.value)
             setCurrentPage(1)
           }}
-          className={`border rounded-xl px-3 py-2.5 text-xs outline-none font-semibold ${
-            isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'
-          }`}
+          className={`border rounded-xl px-3 py-2.5 text-xs outline-none font-semibold ${isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'
+            }`}
         >
           <option value="all">All Requester Roles (Student & Tutor)</option>
           <option value="student">Students Only</option>
@@ -229,9 +223,8 @@ export default function DeletionRequestsScreen() {
 
       {/* Pagination */}
       {!error && !loading && requests.length > 0 && pagination.totalPages > 1 && (
-        <div className={`p-4 border rounded-2xl flex items-center justify-between text-xs ${
-          isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
-        }`}>
+        <div className={`p-4 border rounded-2xl flex items-center justify-between text-xs ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+          }`}>
           <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>
             Showing Page <strong className={isDark ? 'text-white' : 'text-slate-900'}>{pagination.page}</strong> of{' '}
             <strong className={isDark ? 'text-white' : 'text-slate-900'}>{pagination.totalPages}</strong>
@@ -241,18 +234,16 @@ export default function DeletionRequestsScreen() {
             <button
               disabled={currentPage <= 1}
               onClick={() => setCurrentPage(currentPage - 1)}
-              className={`p-2 border rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ${
-                isDark ? 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-              }`}
+              className={`p-2 border rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ${isDark ? 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
             >
               <IconChevronLeft className="w-4 h-4" />
             </button>
             <button
               disabled={currentPage >= pagination.totalPages}
               onClick={() => setCurrentPage(currentPage + 1)}
-              className={`p-2 border rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ${
-                isDark ? 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-              }`}
+              className={`p-2 border rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer ${isDark ? 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
             >
               <IconChevronRight className="w-4 h-4" />
             </button>

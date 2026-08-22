@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  IconShieldAlert,
+  IconShieldExclamation,
   IconClock,
   IconBan,
   IconCheck,
@@ -64,14 +64,13 @@ export default function ReportReviewPanel({ report, onSubmitReview, loading = fa
 
   return (
     <div
-      className={`border rounded-2xl p-6 shadow-xs space-y-6 ${
-        isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200'
-      }`}
+      className={`border rounded-2xl p-6 shadow-xs space-y-6 ${isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200'
+        }`}
     >
       <div className="flex items-center justify-between border-b pb-4">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
-            <IconShieldAlert className="w-5 h-5" />
+            <IconShieldExclamation className="w-5 h-5" />
           </div>
           <div>
             <h3 className={`text-base font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
@@ -84,13 +83,12 @@ export default function ReportReviewPanel({ report, onSubmitReview, loading = fa
         </div>
 
         <span
-          className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${
-            report.status === 'action_taken'
-              ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30'
-              : report.status === 'dismissed'
+          className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${report.status === 'action_taken'
+            ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30'
+            : report.status === 'dismissed'
               ? 'bg-slate-500/10 text-slate-400 border-slate-500/30'
               : 'bg-amber-500/10 text-amber-500 border-amber-500/30 animate-pulse'
-          }`}
+            }`}
         >
           {report.status?.replace('_', ' ')}
         </span>
@@ -98,9 +96,8 @@ export default function ReportReviewPanel({ report, onSubmitReview, loading = fa
 
       {/* Report Description & Evidence Box */}
       <div className="space-y-3">
-        <div className={`p-4 rounded-xl border space-y-2 ${
-          isDark ? 'bg-slate-950/70 border-slate-800' : 'bg-slate-50 border-slate-200'
-        }`}>
+        <div className={`p-4 rounded-xl border space-y-2 ${isDark ? 'bg-slate-950/70 border-slate-800' : 'bg-slate-50 border-slate-200'
+          }`}>
           <div className="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase">
             <IconFileText className="w-4 h-4" />
             <span>Report Description ({report.reason?.replace('_', ' ')})</span>
@@ -123,9 +120,8 @@ export default function ReportReviewPanel({ report, onSubmitReview, loading = fa
                   href={url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`p-2.5 rounded-xl border flex items-center justify-between text-xs font-semibold hover:border-indigo-500 transition-colors ${
-                    isDark ? 'bg-slate-950 border-slate-800 text-indigo-400' : 'bg-white border-slate-200 text-indigo-600'
-                  }`}
+                  className={`p-2.5 rounded-xl border flex items-center justify-between text-xs font-semibold hover:border-indigo-500 transition-colors ${isDark ? 'bg-slate-950 border-slate-800 text-indigo-400' : 'bg-white border-slate-200 text-indigo-600'
+                    }`}
                 >
                   <span className="truncate">Evidence Screenshot #{idx + 1}</span>
                   <IconExternalLink className="w-4 h-4 shrink-0 ml-2" />
@@ -151,13 +147,12 @@ export default function ReportReviewPanel({ report, onSubmitReview, loading = fa
                 setResolutionStatus('dismissed')
                 setError('')
               }}
-              className={`p-3.5 rounded-xl border text-left flex items-start gap-3 transition-all cursor-pointer ${
-                selectedAction === 'none'
-                  ? 'bg-slate-700/20 border-slate-500 ring-2 ring-slate-500/30'
-                  : isDark
+              className={`p-3.5 rounded-xl border text-left flex items-start gap-3 transition-all cursor-pointer ${selectedAction === 'none'
+                ? 'bg-slate-700/20 border-slate-500 ring-2 ring-slate-500/30'
+                : isDark
                   ? 'bg-slate-950 border-slate-800 hover:bg-slate-800/60'
                   : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
-              }`}
+                }`}
             >
               <IconCheck className={`w-5 h-5 mt-0.5 shrink-0 ${selectedAction === 'none' ? 'text-slate-300' : 'text-slate-400'}`} />
               <div>
@@ -174,13 +169,12 @@ export default function ReportReviewPanel({ report, onSubmitReview, loading = fa
                 setResolutionStatus('action_taken')
                 setError('')
               }}
-              className={`p-3.5 rounded-xl border text-left flex items-start gap-3 transition-all cursor-pointer ${
-                selectedAction === 'suspended'
-                  ? 'bg-amber-500/15 border-amber-500 ring-2 ring-amber-500/30'
-                  : isDark
+              className={`p-3.5 rounded-xl border text-left flex items-start gap-3 transition-all cursor-pointer ${selectedAction === 'suspended'
+                ? 'bg-amber-500/15 border-amber-500 ring-2 ring-amber-500/30'
+                : isDark
                   ? 'bg-slate-950 border-slate-800 hover:bg-slate-800/60'
                   : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
-              }`}
+                }`}
             >
               <IconClock className={`w-5 h-5 mt-0.5 shrink-0 ${selectedAction === 'suspended' ? 'text-amber-500' : 'text-slate-400'}`} />
               <div>
@@ -197,13 +191,12 @@ export default function ReportReviewPanel({ report, onSubmitReview, loading = fa
                 setResolutionStatus('action_taken')
                 setError('')
               }}
-              className={`p-3.5 rounded-xl border text-left flex items-start gap-3 transition-all cursor-pointer ${
-                selectedAction === 'blocked'
-                  ? 'bg-rose-500/15 border-rose-500 ring-2 ring-rose-500/30'
-                  : isDark
+              className={`p-3.5 rounded-xl border text-left flex items-start gap-3 transition-all cursor-pointer ${selectedAction === 'blocked'
+                ? 'bg-rose-500/15 border-rose-500 ring-2 ring-rose-500/30'
+                : isDark
                   ? 'bg-slate-950 border-slate-800 hover:bg-slate-800/60'
                   : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
-              }`}
+                }`}
             >
               <IconBan className={`w-5 h-5 mt-0.5 shrink-0 ${selectedAction === 'blocked' ? 'text-rose-500' : 'text-slate-400'}`} />
               <div>
@@ -216,9 +209,8 @@ export default function ReportReviewPanel({ report, onSubmitReview, loading = fa
 
         {/* Revealed Duration Picker for Suspension */}
         {selectedAction === 'suspended' && (
-          <div className={`p-4 rounded-xl border animate-in fade-in duration-200 ${
-            isDark ? 'bg-amber-500/5 border-amber-500/30' : 'bg-amber-50/60 border-amber-200'
-          }`}>
+          <div className={`p-4 rounded-xl border animate-in fade-in duration-200 ${isDark ? 'bg-amber-500/5 border-amber-500/30' : 'bg-amber-50/60 border-amber-200'
+            }`}>
             <label className={`text-xs font-bold block mb-2 ${isDark ? 'text-amber-300' : 'text-amber-900'}`}>
               Select Suspension Duration (Days) *
             </label>
@@ -231,13 +223,12 @@ export default function ReportReviewPanel({ report, onSubmitReview, loading = fa
                     setDurationDays(days)
                     setCustomDays('')
                   }}
-                  className={`py-2 px-3 rounded-xl font-bold text-xs border transition-all cursor-pointer ${
-                    durationDays === days && !customDays
-                      ? 'bg-amber-600 text-white border-amber-500'
-                      : isDark
+                  className={`py-2 px-3 rounded-xl font-bold text-xs border transition-all cursor-pointer ${durationDays === days && !customDays
+                    ? 'bg-amber-600 text-white border-amber-500'
+                    : isDark
                       ? 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800'
                       : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-                  }`}
+                    }`}
                 >
                   {days} Days
                 </button>
@@ -253,11 +244,10 @@ export default function ReportReviewPanel({ report, onSubmitReview, loading = fa
                 placeholder="1 - 90"
                 value={customDays}
                 onChange={(e) => setCustomDays(e.target.value)}
-                className={`w-24 px-3 py-1.5 rounded-lg border text-xs outline-none ${
-                  isDark
-                    ? 'bg-slate-950 border-slate-800 text-slate-200 focus:border-amber-500'
-                    : 'bg-white border-slate-200 text-slate-900 focus:border-amber-500'
-                }`}
+                className={`w-24 px-3 py-1.5 rounded-lg border text-xs outline-none ${isDark
+                  ? 'bg-slate-950 border-slate-800 text-slate-200 focus:border-amber-500'
+                  : 'bg-white border-slate-200 text-slate-900 focus:border-amber-500'
+                  }`}
               />
               <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>days (max 90)</span>
             </div>
@@ -278,11 +268,10 @@ export default function ReportReviewPanel({ report, onSubmitReview, loading = fa
               setResolutionNote(e.target.value)
               setError('')
             }}
-            className={`w-full p-3 rounded-xl border text-xs outline-none transition-all ${
-              isDark
-                ? 'bg-slate-950 border-slate-800 text-slate-200 focus:border-indigo-500'
-                : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-indigo-500 focus:bg-white'
-            }`}
+            className={`w-full p-3 rounded-xl border text-xs outline-none transition-all ${isDark
+              ? 'bg-slate-950 border-slate-800 text-slate-200 focus:border-indigo-500'
+              : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-indigo-500 focus:bg-white'
+              }`}
           />
         </div>
 
