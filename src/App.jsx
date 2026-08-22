@@ -102,10 +102,16 @@ export function AppRoutes() {
       'ai-chat': '/assistant',
       terms: '/terms',
       privacy: '/privacy',
+      admin: '/admin',
+      'admin-users': '/admin/users',
+      'admin-verifications': '/admin/verifications',
+      'admin-reports': '/admin/reports',
     }
     const path =
       routeMap[targetView] ||
-      (typeof targetView === 'string' && targetView.startsWith('/') ? targetView : '/')
+      (typeof targetView === 'string' && (targetView.startsWith('/') || targetView.startsWith('admin/'))
+        ? (targetView.startsWith('/') ? targetView : `/${targetView}`)
+        : '/')
     saveSessionView(targetView)
     if (context?.note) {
       navigate(path, { state: { note: context.note } })
@@ -147,7 +153,12 @@ export function AppRoutes() {
               onLoginSuccess={(user) => {
                 saveSessionUser(user)
                 setCurrentUser(user)
-                if (hasCompletedProfile(user)) {
+                const fromPath = location.state?.from
+                if (fromPath && fromPath.startsWith('/admin')) {
+                  navigate(fromPath, { replace: true })
+                } else if (user?.role?.toLowerCase() === 'admin' || user?.email?.toLowerCase().includes('admin')) {
+                  navigate('/admin', { replace: true })
+                } else if (hasCompletedProfile(user)) {
                   handleNavigate('tutor')
                 } else {
                   handleNavigate('complete-profile')
@@ -366,11 +377,19 @@ export function AppRoutes() {
 
         <Route
           path="/admin"
-          element={<AdminLayout user={currentUser} onNavigate={handleNavigate} onLogout={handleLogout} />}
+          element={
+            currentUser ? (
+              <AdminLayout user={currentUser} onNavigate={handleNavigate} onLogout={handleLogout} />
+            ) : (
+              <Navigate to="/login" state={{ from: location.pathname }} replace />
+            )
+          }
         >
           <Route index element={<DashboardOverviewScreen />} />
           <Route path="users" element={<UserManagementScreen />} />
-          <Route path="verification" element={<VerificationQueueScreen />} />
+          <Route path="IconUsers" element={<Navigate to="/admin/users" replace />} />
+          <Route path="verifications" element={<VerificationQueueScreen />} />
+          <Route path="verification" element={<Navigate to="/admin/verifications" replace />} />
           <Route path="reports" element={<ReportsModerationScreen />} />
           <Route path="reports/:id" element={<ReportDetailScreen />} />
         </Route>

@@ -112,7 +112,7 @@ export default function BookingCard({
               <button
                 type="button"
                 onClick={() => onShareContact?.(id)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-white/50 px-3.5 py-1.5 text-xs font-semibold text-primary backdrop-blur-sm transition-colors hover:bg-surface-container-low cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-surface-container-low/80 dark:bg-surface-container-high/80 px-3.5 py-1.5 text-xs font-semibold text-primary dark:text-slate-100 backdrop-blur-sm transition-colors hover:bg-surface-container cursor-pointer"
               >
                 <IconShare2 size={14} aria-hidden="true" />
                 Share Contact
@@ -123,7 +123,7 @@ export default function BookingCard({
               <button
                 type="button"
                 onClick={() => onChat?.(id)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-white/50 px-3.5 py-1.5 text-xs font-semibold text-primary backdrop-blur-sm transition-colors hover:bg-surface-container-low cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-surface-container-low/80 dark:bg-surface-container-high/80 px-3.5 py-1.5 text-xs font-semibold text-primary dark:text-slate-100 backdrop-blur-sm transition-colors hover:bg-surface-container cursor-pointer"
               >
                 <IconMessageCircle size={14} aria-hidden="true" />
                 Message
@@ -134,7 +134,7 @@ export default function BookingCard({
               <button
                 type="button"
                 onClick={() => onCancel?.(id)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-error/20 bg-white/50 px-3.5 py-1.5 text-xs font-semibold text-error backdrop-blur-sm transition-colors hover:bg-error-container cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-error/20 bg-error-container/30 dark:bg-error-container/20 px-3.5 py-1.5 text-xs font-semibold text-error backdrop-blur-sm transition-colors hover:bg-error-container/50 cursor-pointer"
               >
                 <IconX size={14} aria-hidden="true" />
                 Cancel
