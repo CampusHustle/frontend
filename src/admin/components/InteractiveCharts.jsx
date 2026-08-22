@@ -32,7 +32,7 @@ export function RevenueTrendChart() {
             </h3>
           </div>
           <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            Real-time marketplace revenue, volume, and active IconUser analytics
+            Real-time marketplace revenue, volume, and active user analytics
           </p>
         </div>
 
@@ -86,7 +86,7 @@ export function RevenueTrendChart() {
               <p className="flex items-center gap-1.5">
                 <IconUsers className="w-3.5 h-3.5 text-purple-600" />
                 <span>
-                  IconUsers:{' '}
+                  Users:{' '}
                   <strong className="text-purple-600">
                     {data[hoveredPoint].activeUsers.toLocaleString()}
                   </strong>
@@ -109,7 +109,7 @@ export function RevenueTrendChart() {
             </linearGradient>
           </defs>
 
-          {/* IconLayoutGrid lines */}
+          {/* Grid lines */}
           {[0, 50, 100, 150].map((y) => (
             <line
               key={y}
@@ -229,7 +229,7 @@ export function CampusDistributionChart() {
                   {item.campus}
                 </span>
                 <div className={`flex items-center gap-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  <span>{item.IconUsers.toLocaleString()} IconUsers</span>
+                  <span>{item.users.toLocaleString()} Users</span>
                   <span className={`font-bold ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>
                     {item.percentage}%
                   </span>
