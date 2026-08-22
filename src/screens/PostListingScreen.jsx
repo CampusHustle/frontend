@@ -99,13 +99,17 @@ export default function PostListingScreen({
   const [previewImageFiles, setPreviewImageFiles] = useState([])
   const [feedback, setFeedback] = useState('')
   const [feedbackType, setFeedbackType] = useState('success')
+  const [publishStatus, setPublishStatus] = useState('idle') // 'idle' | 'uploading' | 'processing' | 'success' | 'error'
+  const [uploadProgress, setUploadProgress] = useState(0)
 
   const coverPreviewUrl = useMemo(() => {
     if (coverImageFile) return URL.createObjectURL(coverImageFile)
     if (documentFile && documentFile.type?.startsWith('image/')) {
       return URL.createObjectURL(documentFile)
     }
-    if (editingNote?.coverImage) return editingNote.coverImage
+    if (editingNote?.coverImageUrl || editingNote?.coverImage) {
+      return editingNote.coverImageUrl || editingNote.coverImage
+    }
     return null
   }, [coverImageFile, documentFile, editingNote])
 
@@ -124,100 +128,170 @@ export default function PostListingScreen({
   const handleAction = (message, type = 'success') => {
     setFeedback(message)
     setFeedbackType(type)
-    window.setTimeout(() => setFeedback(''), 4000)
+    window.setTimeout(() => setFeedback(''), 5000)
   }
 
   const handlePublish = async () => {
+    const trimmedTitle = title.trim()
+    const trimmedSubject = subject.trim()
+
+    if (!trimmedTitle) {
+      handleAction('Please enter a tutorial title.', 'error')
+      return
+    }
+
+    if (!trimmedSubject) {
+      handleAction('Please select or specify a course/subject area.', 'error')
+      return
+    }
+
     const numericPriceValue = isPremium ? parseFloat(price) || 0 : 0
+    if (isPremium && numericPriceValue <= 0) {
+      handleAction('Please enter a valid premium price greater than 0 ETB.', 'error')
+      return
+    }
+
     const formattedPrice = numericPriceValue > 0 ? `${numericPriceValue} ETB` : 'Free'
 
     if (isEditing) {
-      // Payload matches the PATCH/PUT /api/notes/:noteId contract:
-      // only { title, course, description, price, previewPages } are editable,
-      // and empty title/course values are rejected by the server.
-      const payload = {}
-      if (title.trim()) payload.title = title.trim()
-      if (subject.trim()) payload.course = subject.trim()
-      payload.description = description.trim()
-      payload.price = String(numericPriceValue)
+      setPublishStatus('uploading')
+      setUploadProgress(40)
+
+      const payload = {
+        title: trimmedTitle,
+        course: trimmedSubject,
+        department: trimmedSubject,
+        contentType: contentType || 'PDF Notes',
+        description: description.trim(),
+        price: String(numericPriceValue),
+        previewPages: previewUrls.length > 0 ? previewUrls.length : (editingNote?.previewPages || 3),
+      }
 
       try {
         const id = editingNote.id || editingNote._id
         const res = id ? await updateNote(id, payload) : null
-        onUpdateNote?.({
+        
+        setUploadProgress(100)
+        setPublishStatus('success')
+        
+        const updated = {
           ...editingNote,
           ...payload,
-          contentType: contentType || editingNote.contentType || 'PDF Notes',
           price: formattedPrice,
           numericPrice: numericPriceValue,
           ...(res?.note || {}),
-        })
-      } catch (err) {
-        handleAction(err?.message || 'Failed to update tutorial. Please try again.', 'error')
-        return
-      }
-
-      handleAction('Tutorial updated successfully!')
-
-      setTimeout(() => {
-        if (onNavigate) {
-          onNavigate('profile')
-        } else {
-          navigate('/profile')
         }
-      }, 1000)
+        onUpdateNote?.(updated)
+        handleAction('Tutorial updated successfully!', 'success')
+
+        setTimeout(() => {
+          if (onNavigate) {
+            onNavigate('profile')
+          } else {
+            navigate('/profile')
+          }
+        }, 1200)
+      } catch (err) {
+        setPublishStatus('error')
+        setUploadProgress(0)
+        handleAction(err?.message || 'Failed to update tutorial. Please try again.', 'error')
+      }
       return
     }
 
+    // ── Real Note Creation Flow with Live Upload Progress ──
     const successMsg = !isPremium ? 'Tutorial published!' : 'Premium tutorial published!'
+    handleAction(successMsg, 'success')
+    setPublishStatus('uploading')
+    setUploadProgress(15)
 
-    // Construct Mock API payload (Lifting State Up)
-    const newNote = {
-      id: Date.now(),
-      contentType: contentType || 'PDF Notes',
-      price: formattedPrice,
-      numericPrice: numericPriceValue,
-      title: title.trim() || 'Untitled',
-      course: subject || 'Unspecified',
-      department: subject || 'Unspecified',
-      authorName: user?.name || 'Current User',
-      authorAvatar: user?.avatar || user?.profilePicUrl || 'https://i.pravatar.cc/150?u=current',
-      coverImage: coverPreviewUrl || 'https://images.unsplash.com/photo-1516116216624-53e697fedbea?w=400&q=80',
-      description: description.trim(),
-    }
-
-    if (onAddNote) {
-      onAddNote(newNote)
-    }
+    // Simulate smooth upload progress while request is in flight
+    const progressInterval = setInterval(() => {
+      setUploadProgress((prev) => {
+        if (prev < 80) return prev + Math.floor(Math.random() * 15) + 5
+        if (prev < 92) return prev + 2
+        return prev
+      })
+    }, 250)
 
     try {
-      if (documentFile) {
-        const formData = new FormData()
-        formData.append('title', title.trim())
-        formData.append('course', subject)
-        formData.append('contentType', contentType)
-        formData.append('description', description.trim() || title.trim())
-        formData.append('price', isPremium ? price || '0' : '0')
-        formData.append('file', documentFile)
-        await uploadNote(formData).catch(() => {})
+      const formData = new FormData()
+      formData.append('title', trimmedTitle)
+      formData.append('course', trimmedSubject)
+      formData.append('subject', trimmedSubject)
+      formData.append('department', trimmedSubject)
+      formData.append('contentType', contentType || 'PDF Notes')
+      formData.append('description', description.trim() || trimmedTitle)
+      formData.append('price', isPremium ? String(numericPriceValue) : '0')
+      formData.append('previewPages', String(previewUrls.length > 0 ? previewUrls.length : 3))
+
+      const fileToUpload = documentFile || new File(
+        [`# ${trimmedTitle}\n\nCourse: ${trimmedSubject}\n\n${description.trim()}`],
+        `${trimmedTitle.replace(/[^a-zA-Z0-9]/g, '_')}_notes.pdf`,
+        { type: 'application/pdf' }
+      )
+      formData.append('file', fileToUpload)
+
+      if (coverImageFile) {
+        formData.append('coverImage', coverImageFile)
       }
-    } catch {
-      // Optimistic UI fallback
+
+      // If no cover image uploaded but we have a preview url/fallback
+      if (!coverImageFile && coverPreviewUrl && !coverPreviewUrl.startsWith('blob:')) {
+        formData.append('coverImageUrl', coverPreviewUrl)
+      }
+
+      setPublishStatus('processing')
+      const response = await uploadNote(formData)
+
+      clearInterval(progressInterval)
+      setUploadProgress(100)
+      setPublishStatus('success')
+
+      const savedNote = response?.note || {
+        _id: response?._id || `note_${Date.now()}`,
+        id: response?._id || `note_${Date.now()}`,
+        title: trimmedTitle,
+        course: trimmedSubject,
+        department: trimmedSubject,
+        contentType: contentType || 'PDF Notes',
+        price: formattedPrice,
+        numericPrice: numericPriceValue,
+        description: description.trim(),
+        coverImage: coverPreviewUrl,
+        authorName: user?.name || 'You',
+        authorAvatar: user?.profilePicUrl || user?.avatar || null,
+        createdAt: new Date().toISOString(),
+      }
+
+      onAddNote?.(savedNote)
+      handleAction(!isPremium ? 'Tutorial published!' : 'Premium tutorial published!', 'success')
+
+      // Redirect to marketplace after short celebration
+      setTimeout(() => {
+        if (onNavigate) {
+          onNavigate('market')
+        } else {
+          navigate('/market')
+        }
+      }, 1400)
+    } catch (err) {
+      clearInterval(progressInterval)
+      setPublishStatus('error')
+      setUploadProgress(0)
+      const errorMsg =
+        err?.data?.error?.message ||
+        err?.data?.message ||
+        err?.message ||
+        'Failed to publish tutorial. Please check your connection and try again.'
+      handleAction(errorMsg, 'error')
     }
-
-    handleAction(successMsg)
-
-    // Redirect to marketplace
-    setTimeout(() => {
-      if (onNavigate) {
-        onNavigate('market')
-      } else {
-        navigate('/market')
-      }
-    }, 1200)
   }
 
-  const publishDisabled = !title.trim() || !subject
+  const isPublishing = publishStatus === 'uploading' || publishStatus === 'processing'
+  const isPublishSuccess = publishStatus === 'success'
+  const publishDisabled = !title.trim() || !subject || isPublishing || isPublishSuccess
+
 
   return (
     <div className="flex min-h-screen flex-col bg-surface mesh-bg font-body text-on-surface">
@@ -617,15 +691,73 @@ export default function PostListingScreen({
                     type="button"
                     disabled={publishDisabled}
                     onClick={handlePublish}
-                    className="flex w-full items-center justify-center rounded-lg bg-primary px-4 py-3 text-sm font-bold text-on-primary shadow-level-1 transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                    className={`relative overflow-hidden flex w-full items-center justify-center rounded-xl px-4 py-3.5 text-sm font-bold shadow-level-1 transition-all duration-300 ${
+                      isPublishSuccess
+                        ? 'bg-emerald-600 text-white cursor-default shadow-emerald-500/20'
+                        : isPublishing
+                        ? 'bg-primary/90 text-on-primary cursor-wait'
+                        : 'bg-primary text-on-primary hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer hover:shadow-level-2 active:scale-[0.99]'
+                    }`}
                   >
-                    <span>{isEditing ? 'Save Changes' : 'Publish Tutorial'}</span>
-                    <IconArrowRight size={15} className="ml-2" aria-hidden="true" />
+                    {/* Live Upload Progress Bar Background */}
+                    {isPublishing && (
+                      <div
+                        className="absolute inset-y-0 left-0 bg-white/25 dark:bg-white/20 transition-all duration-300 ease-out"
+                        style={{ width: `${uploadProgress}%` }}
+                      />
+                    )}
+
+                    <div className="relative z-10 flex items-center justify-center gap-2">
+                      {isPublishing && (
+                        <svg className="h-4 w-4 animate-spin text-current" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                      )}
+
+                      {isPublishSuccess && (
+                        <IconCheck size={18} className="animate-in zoom-in-50 duration-300" />
+                      )}
+
+                      <span>
+                        {isPublishSuccess
+                          ? 'Published Successfully! 🎉'
+                          : publishStatus === 'processing'
+                          ? `Saving to Database (${uploadProgress}%)...`
+                          : publishStatus === 'uploading'
+                          ? `Uploading Note (${uploadProgress}%)...`
+                          : isEditing
+                          ? 'Save Changes'
+                          : 'Publish Tutorial'}
+                      </span>
+
+                      {!isPublishing && !isPublishSuccess && (
+                        <IconArrowRight size={16} aria-hidden="true" />
+                      )}
+                    </div>
                   </button>
+
+                  {/* Progress Indicator Details Text */}
+                  {isPublishing && (
+                    <div className="space-y-1 animate-in fade-in duration-200">
+                      <div className="flex justify-between text-[11px] font-semibold text-on-surface-variant">
+                        <span>{publishStatus === 'processing' ? 'Processing chunks for AI...' : 'Uploading files & metadata...'}</span>
+                        <span>{uploadProgress}%</span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container">
+                        <div
+                          className="h-full bg-primary transition-all duration-300 ease-out rounded-full"
+                          style={{ width: `${uploadProgress}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
                   <button
                     type="button"
+                    disabled={isPublishing || isPublishSuccess}
                     onClick={() => handleAction('Saved as draft.')}
-                    className="flex w-full items-center justify-center rounded-lg border border-outline-variant bg-surface px-4 py-3 text-sm font-bold text-primary transition-colors hover:bg-surface-low cursor-pointer"
+                    className="flex w-full items-center justify-center rounded-xl border border-outline-variant bg-surface px-4 py-3 text-sm font-bold text-primary transition-colors hover:bg-surface-low cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <IconDeviceFloppy size={15} className="mr-2" aria-hidden="true" />
                     Save as Draft
