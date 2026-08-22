@@ -248,6 +248,17 @@ export default function PostListingScreen({
       setUploadProgress(100)
       setPublishStatus('success')
 
+      // Clean all input fields after completion
+      setTitle('')
+      setSubject('')
+      setDescription('')
+      setContentType('PDF Notes')
+      setIsPremium(false)
+      setPrice('')
+      setDocumentFile(null)
+      setCoverImageFile(null)
+      setPreviewImageFiles([])
+
       const savedNote = response?.note || {
         _id: response?._id || `note_${Date.now()}`,
         id: response?._id || `note_${Date.now()}`,
@@ -721,7 +732,7 @@ export default function PostListingScreen({
 
                       <span>
                         {isPublishSuccess
-                          ? 'Published Successfully! 🎉'
+                          ? 'Completed! 🎉'
                           : publishStatus === 'processing'
                           ? `Saving to Database (${uploadProgress}%)...`
                           : publishStatus === 'uploading'
