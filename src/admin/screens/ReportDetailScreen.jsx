@@ -1,408 +1,277 @@
-﻿import { useState } from 'react'
-import { useParams, Link, useNavigate } from 'react-router-dom'
+import { useState, useEffect, useCallback } from 'react'
+import { useParams, Link } from 'react-router-dom'
 import {
   IconArrowLeft,
-  IconAlertTriangle,
-  IconShieldExclamation,
+  IconFlag,
+  IconCalendar,
+  IconSchool,
   IconUser,
-  IconFileText,
-  IconClock,
-  IconTrash,
-  IconBan,
-  IconSlash,
-  IconMessage,
-  IconEye,
-  IconPlus,
+  IconAlertTriangle,
+  IconCheck,
+  IconExternalLink,
+  IconHistory,
 } from '@tabler/icons-react'
-import { INITIAL_REPORTS } from '../mockData'
-import { ResolutionActionModal } from '../components/ModalsAndDrawers'
+import ReportReviewPanel from '../components/ReportReviewPanel'
+import { getReportById, reviewReport } from '../../mocks/adminMockService'
 import { useAdminTheme } from '../context/AdminThemeContext'
 
 export default function ReportDetailScreen() {
+  const { id } = useParams()
   const { isDark } = useAdminTheme()
-  const params = useParams()
-  const navigate = useNavigate()
-  const reportId = params.id || 'rep-301'
 
-  const [reports, setReports] = useState(INITIAL_REPORTS)
-  const report = reports.find((r) => r.id === reportId) || reports[0]
+  const [report, setReport] = useState(null)
+  const [reportHistory, setReportHistory] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [reviewLoading, setReviewLoading] = useState(false)
+  const [error, setError] = useState(null)
+  const [toast, setToast] = useState(null)
 
-  const [newNoteText, setNewNoteText] = useState('')
-  const [activeResolutionType, setActiveResolutionType] = useState(null)
-  const [isResolutionModalOpen, setIsResolutionModalOpen] = useState(false)
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 3500)
+  }
 
-  if (!report) {
+  const loadReport = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await getReportById(id)
+      setReport(res.data)
+      setReportHistory(res.reportHistory || [])
+    } catch (err) {
+      setError(err.message || 'Report ticket not found.')
+    } finally {
+      setLoading(false)
+    }
+  }, [id])
+
+  useEffect(() => {
+    loadReport()
+  }, [loadReport])
+
+  const handleSubmitReview = async (payload) => {
+    setReviewLoading(true)
+    try {
+      await reviewReport(report.id, payload)
+      showToast('Moderation decision submitted and recorded to audit trail.')
+      loadReport()
+    } catch (err) {
+      showToast(err.message || 'Failed to submit moderation review', 'error')
+    } finally {
+      setReviewLoading(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className={`h-24 rounded-3xl ${isDark ? 'bg-slate-900' : 'bg-slate-200'}`} />
+        <div className={`h-96 rounded-3xl ${isDark ? 'bg-slate-900' : 'bg-slate-200'}`} />
+      </div>
+    )
+  }
+
+  if (error || !report) {
     return (
       <div className="p-12 text-center space-y-4">
-        <p className="text-rose-600 font-bold text-lg">Report Ticket Not Found</p>
-        <Link to="/admin/reports" className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold inline-block">
-          Return to Moderation Queue
+        <IconAlertTriangle className="w-8 h-8 text-rose-500 mx-auto" />
+        <h3 className={`text-base font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{error || 'Report not found'}</h3>
+        <Link
+          to="/admin/reports"
+          className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+        >
+          <IconArrowLeft className="w-4 h-4" />
+          <span>Back to Reports Queue</span>
         </Link>
       </div>
     )
   }
 
-  // Handlers
-  const handleAddInternalNote = (e) => {
-    e.preventDefault()
-    if (!newNoteText.trim()) return
-
-    const newNote = {
-      id: `n-${Date.now()}`,
-      author: 'Sarah Admin',
-      time: new Date().toISOString().replace('T', ' ').substring(0, 16),
-      text: newNoteText,
-    }
-
-    setReports((prev) =>
-      prev.map((r) =>
-        r.id === report.id
-          ? {
-              ...r,
-              internalNotes: [newNote, ...r.internalNotes],
-              auditTimeline: [
-                {
-                  id: `l-${Date.now()}`,
-                  time: newNote.time,
-                  action: `Admin note added by Sarah Admin`,
-                },
-                ...r.auditTimeline,
-              ],
-            }
-          : r
-      )
-    )
-    setNewNoteText('')
-  }
-
-  const handleConfirmResolution = (id, actionType, note) => {
-    const timeStr = new Date().toISOString().replace('T', ' ').substring(0, 16)
-    const actionLabels = {
-      warning: 'Formal Warning Issued',
-      remove_listing: 'Listing Removed',
-      suspend_7d: '7-Day Account Suspension Applied',
-      ban_permanent: 'Permanent Account IconBan Executed',
-    }
-
-    const actionText = actionLabels[actionType] || 'Resolution Executed'
-
-    setReports((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              status: 'Resolved',
-              auditTimeline: [
-                { id: `l-${Date.now()}`, time: timeStr, action: `${actionText} by Sarah Admin: ${note}` },
-                ...r.auditTimeline,
-              ],
-            }
-          : r
-      )
-    )
-
-    setIsResolutionModalOpen(false)
-  }
-
   return (
-    <div data-screen-id="39c9512e1e314a8db8d7c3b8d15c2207" className="space-y-6 animate-in fade-in duration-200">
-      {/* Top Breadcrumb */}
-      <div className="flex items-center justify-between">
-        <button
-          onClick={() => navigate('/admin/reports')}
-          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
-            isDark ? 'bg-slate-900 hover:bg-slate-800 border-slate-800 text-slate-300' : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700 shadow-xs'
+    <div className="space-y-6 animate-in fade-in duration-200">
+      {/* Toast */}
+      {toast && (
+        <div
+          className={`p-4 rounded-xl border flex items-center justify-between text-xs font-bold shadow-lg animate-in slide-in-from-top-2 duration-200 ${
+            toast.type === 'error'
+              ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400'
+              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
           }`}
         >
-          <IconArrowLeft className="w-4 h-4" /> Back to Moderation Queue
-        </button>
-
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-xs text-indigo-700 font-bold px-3 py-1 bg-indigo-50 border border-indigo-200 rounded-xl">
-            {report.ticketNumber}
-          </span>
-          <span
-            className={`px-3 py-1 rounded-xl text-xs font-bold uppercase border ${
-              report.severity === 'High'
-                ? 'bg-rose-50 text-rose-700 border-rose-200'
-                : 'bg-amber-50 text-amber-800 border-amber-200'
-            }`}
-          >
-            {report.severity} Severity
-          </span>
+          <div className="flex items-center gap-2">
+            {toast.type === 'error' ? <IconAlertTriangle className="w-4 h-4" /> : <IconCheck className="w-4 h-4" />}
+            <span>{toast.message}</span>
+          </div>
+          <button onClick={() => setToast(null)} className="text-xs hover:opacity-75 cursor-pointer">
+            Dismiss
+          </button>
         </div>
+      )}
+
+      {/* Breadcrumb Header */}
+      <div className="flex items-center justify-between">
+        <Link
+          to="/admin/reports"
+          className={`inline-flex items-center gap-2 text-xs font-bold transition-colors ${
+            isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <IconArrowLeft className="w-4 h-4" />
+          <span>Back to Reports Queue</span>
+        </Link>
+
+        <span className="text-[11px] font-mono text-slate-400">Ticket ID: {report.id}</span>
       </div>
 
-      {/* Case Header Box */}
+      {/* Ticket Overview Header */}
       <div
-        className={`border rounded-3xl p-6 sm:p-8 shadow-xs space-y-4 ${
+        className={`border p-6 rounded-3xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
           isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200'
         }`}
       >
-        <div className={`flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+        <div className="flex items-center gap-3">
+          <div className="p-3 rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20">
+            <IconFlag className="w-6 h-6" />
+          </div>
           <div>
-            <span className="text-xs font-bold text-indigo-600 uppercase tracking-widest block">
-              {report.category} Investigation
-            </span>
-            <h1 className={`text-xl sm:text-2xl font-black mt-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>{report.title}</h1>
-            <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              Reported Listing: "{report.listingTitle}"
+            <div className="flex items-center gap-2.5">
+              <h1 className={`text-xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                Disciplinary Ticket #{report.id}
+              </h1>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-500/10 text-rose-500 border border-rose-500/30">
+                {report.reason?.replace('_', ' ')}
+              </span>
+            </div>
+            <p className={`text-xs mt-0.5 flex items-center gap-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              <IconCalendar className="w-3.5 h-3.5" />
+              <span>Report filed {new Date(report.createdAt).toLocaleString()}</span>
             </p>
           </div>
-
-          <div className="flex items-center gap-3">
-            <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Status:</span>
-            <span
-              className={`px-3 py-1 rounded-full text-xs font-bold uppercase border ${
-                report.status === 'Resolved'
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                  : 'bg-rose-50 text-rose-800 border-rose-200'
-              }`}
-            >
-              {report.status}
-            </span>
-          </div>
         </div>
 
-        <p className={`text-xs sm:text-sm p-4 rounded-2xl border leading-relaxed ${isDark ? 'bg-slate-950 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-700'}`}>
-          {report.description}
-        </p>
+        <span
+          className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border ${
+            report.status === 'action_taken'
+              ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30'
+              : report.status === 'dismissed'
+              ? 'bg-slate-500/10 text-slate-400 border-slate-500/30'
+              : 'bg-amber-500/10 text-amber-500 border-amber-500/30 animate-pulse'
+          }`}
+        >
+          Status: {report.status?.replace('_', ' ')}
+        </span>
       </div>
 
-      {/* Main IconLayoutGrid */}
-      <div className="IconLayoutGrid IconLayoutGrid-cols-1 lg:IconLayoutGrid-cols-3 gap-6">
-        {/* Left Column (2 cols) */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* IconUser Side-by-Side Comparison */}
-          <div className="IconLayoutGrid IconLayoutGrid-cols-1 md:IconLayoutGrid-cols-2 gap-4">
-            {/* Reported IconUser Profile */}
-            <div className={`border rounded-2xl p-5 shadow-xs space-y-4 ${isDark ? 'bg-slate-900/90 border-rose-500/30' : 'bg-white border-rose-200'}`}>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase text-rose-600 tracking-wider flex items-center gap-1.5">
-                  <IconShieldExclamation className="w-4 h-4" /> Reported Subject
-                </span>
-                <span className="text-[10px] px-2 py-0.5 bg-rose-50 text-rose-700 border border-rose-200 rounded-md font-bold">
-                  Trust Score: {report.reportedUser.trustScore}/100
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <img
-                  src={report.reportedUser.avatar}
-                  alt={report.reportedUser.name}
-                  className="w-12 h-12 rounded-xl object-cover ring-2 ring-rose-300"
-                />
-                <div>
-                  <h4 className={`font-bold text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>{report.reportedUser.name}</h4>
-                  <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{report.reportedUser.campus}</p>
-                  <p className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                    Previous Flags: {report.reportedUser.reportsCount}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Reporter Profile */}
-            <div className={`border rounded-2xl p-5 shadow-xs space-y-4 ${isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200'}`}>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase text-indigo-600 tracking-wider flex items-center gap-1.5">
-                  <IconUser className="w-4 h-4" /> Reporter Details
-                </span>
-                <span className="text-[10px] px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-md font-bold">
-                  {report.reporter.role}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <img
-                  src={report.reporter.avatar}
-                  alt={report.reporter.name}
-                  className="w-12 h-12 rounded-xl object-cover ring-2 ring-indigo-300"
-                />
-                <div>
-                  <h4 className={`font-bold text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>{report.reporter.name}</h4>
-                  <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{report.reporter.campus}</p>
-                  <p className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Submitted: {report.createdAt}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Context Snippet */}
-          <div className={`border rounded-2xl p-6 shadow-xs space-y-4 ${isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200'}`}>
-            <h3 className={`text-sm font-bold flex items-center gap-2 ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>
-              <IconMessage className="w-4 h-4 text-indigo-600" /> Flagged Chat / Context Snippet
-            </h3>
-
-            <div className={`p-4 border rounded-2xl text-xs font-mono italic leading-relaxed ${isDark ? 'bg-slate-950 border-slate-800 text-amber-300/90' : 'bg-amber-50/70 border-amber-200 text-amber-900'}`}>
-              {report.contextSnippet}
-            </div>
-
-            {report.attachedEvidence && report.attachedEvidence.length > 0 && (
-              <div className="space-y-3 pt-2">
-                <h4 className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Attached Evidence</h4>
-                <div className="IconLayoutGrid IconLayoutGrid-cols-2 gap-3">
-                  {report.attachedEvidence.map((imgUrl, i) => (
-                    <a
-                      key={i}
-                      href={imgUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={`group relative overflow-hidden rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}
-                    >
-                      <img
-                        src={imgUrl}
-                        alt="Evidence"
-                        className="w-full h-36 object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                      <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <span className="px-3 py-1 bg-indigo-600 text-white text-xs font-bold rounded-lg flex items-center gap-1">
-                          <IconEye className="w-3.5 h-3.5" /> Enlarge
-                        </span>
-                      </div>
-                    </a>
-                  ))}
-                </div>
-              </div>
+      {/* Reported User & Reporting Student Profiles */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Reported User (Tutor) */}
+        <div
+          className={`border p-5 rounded-2xl shadow-xs space-y-3 ${
+            isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-rose-500 flex items-center gap-1.5">
+              <IconSchool className="w-3.5 h-3.5" /> Reported User (Tutor)
+            </span>
+            {report.reportedUserId && (
+              <Link
+                to={`/admin/users/${report.reportedUserId}`}
+                className="text-xs font-bold text-indigo-500 hover:underline flex items-center gap-1"
+              >
+                <span>View Full Profile</span>
+                <IconExternalLink className="w-3 h-3" />
+              </Link>
             )}
           </div>
-
-          {/* Internal Notes Feed */}
-          <div className={`border rounded-2xl p-6 shadow-xs space-y-4 ${isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200'}`}>
-            <h3 className={`text-sm font-bold flex items-center gap-2 ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>
-              <IconFileText className="w-4 h-4 text-indigo-600" /> Admin Internal Notes
-            </h3>
-
-            <form onSubmit={handleAddInternalNote} className="flex gap-2">
-              <input
-                type="text"
-                value={newNoteText}
-                onChange={(e) => setNewNoteText(e.target.value)}
-                placeholder="Add confidential internal admin note..."
-                className={`flex-1 px-4 py-2.5 rounded-xl text-xs outline-none border transition-all ${
-                  isDark
-                    ? 'bg-slate-950 border-slate-800 text-slate-200 placeholder-slate-500 focus:border-indigo-500'
-                    : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:bg-white'
-                }`}
-              />
-              <button
-                type="submit"
-                className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs"
-              >
-                <IconPlus className="w-4 h-4" /> Add Note
-              </button>
-            </form>
-
-            <div className="space-y-3 pt-2">
-              {report.internalNotes.map((note) => (
-                <div key={note.id} className={`p-3.5 rounded-xl border text-xs space-y-1 ${isDark ? 'bg-slate-950/80 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="font-bold text-indigo-600">{note.author}</span>
-                    <span className={`font-mono ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{note.time}</span>
-                  </div>
-                  <p className={isDark ? 'text-slate-300' : 'text-slate-700'}>{note.text}</p>
-                </div>
-              ))}
-            </div>
+          <div>
+            <h3 className={`text-base font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{report.reportedUser?.name}</h3>
+            <p className="text-xs text-slate-400">{report.reportedUser?.email}</p>
           </div>
         </div>
 
-        {/* Right Column (1 col) */}
-        <div className="space-y-6">
-          {/* Resolution Audit Control */}
-          <div className={`border rounded-2xl p-6 shadow-xs space-y-5 ${isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200'}`}>
-            <div className={`flex items-center gap-2 border-b pb-3 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
-              <div className="p-2 bg-rose-50 text-rose-600 border border-rose-200 rounded-lg">
-                <IconShieldExclamation className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className={`text-sm font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>Resolution Audit Panel</h3>
-                <p className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Execute administrative action</p>
-              </div>
-            </div>
-
-            <div className="space-y-2.5 text-xs">
-              <button
-                onClick={() => {
-                  setActiveResolutionType('warning')
-                  setIsResolutionModalOpen(true)
-                }}
-                className="w-full py-2.5 px-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl font-bold flex items-center justify-between transition-all"
+        {/* Reporting Student */}
+        <div
+          className={`border p-5 rounded-2xl shadow-xs space-y-3 ${
+            isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-500 flex items-center gap-1.5">
+              <IconUser className="w-3.5 h-3.5" /> Reporting Student
+            </span>
+            {report.reportedByUserId && (
+              <Link
+                to={`/admin/users/${report.reportedByUserId}`}
+                className="text-xs font-bold text-indigo-500 hover:underline flex items-center gap-1"
               >
-                <span className="flex items-center gap-2">
-                  <IconAlertTriangle className="w-4 h-4" /> Issue Formal Warning
-                </span>
-                <span>→</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  setActiveResolutionType('remove_listing')
-                  setIsResolutionModalOpen(true)
-                }}
-                className="w-full py-2.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold flex items-center justify-between transition-all"
-              >
-                <span className="flex items-center gap-2">
-                  <IconTrash className="w-4 h-4" /> Remove Marketplace Listing
-                </span>
-                <span>→</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  setActiveResolutionType('suspend_7d')
-                  setIsResolutionModalOpen(true)
-                }}
-                className="w-full py-2.5 px-3 bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 rounded-xl font-bold flex items-center justify-between transition-all"
-              >
-                <span className="flex items-center gap-2">
-                  <IconSlash className="w-4 h-4" /> Temp 7-Day Suspension
-                </span>
-                <span>→</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  setActiveResolutionType('ban_permanent')
-                  setIsResolutionModalOpen(true)
-                }}
-                className="w-full py-2.5 px-3 bg-rose-600 hover:bg-rose-500 text-white rounded-xl font-bold flex items-center justify-between transition-all shadow-md shadow-rose-500/20"
-              >
-                <span className="flex items-center gap-2">
-                  <IconBan className="w-4 h-4" /> Permanent Account IconBan
-                </span>
-                <span>→</span>
-              </button>
-            </div>
+                <span>View Full Profile</span>
+                <IconExternalLink className="w-3 h-3" />
+              </Link>
+            )}
           </div>
-
-          {/* Chronological Audit Timeline */}
-          <div className={`border rounded-2xl p-6 shadow-xs space-y-4 ${isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200'}`}>
-            <h3 className={`text-sm font-bold flex items-center gap-2 ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>
-              <IconClock className="w-4 h-4 text-indigo-600" /> Audit Activity Timeline
-            </h3>
-
-            <div className={`space-y-4 border-l-2 pl-4 text-xs ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-              {report.auditTimeline.map((item) => (
-                <div key={item.id} className="relative">
-                  <div className="absolute -left-[21px] top-0.5 w-2.5 h-2.5 rounded-full bg-indigo-600 ring-4 ring-white" />
-                  <span className={`text-[10px] font-mono block ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{item.time}</span>
-                  <span className={`font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{item.action}</span>
-                </div>
-              ))}
-            </div>
+          <div>
+            <h3 className={`text-base font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{report.reportedByUser?.name}</h3>
+            <p className="text-xs text-slate-400">{report.reportedByUser?.email}</p>
           </div>
         </div>
       </div>
 
-      {/* Resolution Modal */}
-      <ResolutionActionModal
+      {/* Main Review Decision Panel */}
+      <ReportReviewPanel
         report={report}
-        actionType={activeResolutionType}
-        isOpen={isResolutionModalOpen}
-        onClose={() => setIsResolutionModalOpen(false)}
-        onConfirmResolution={handleConfirmResolution}
+        onSubmitReview={handleSubmitReview}
+        loading={reviewLoading}
       />
+
+      {/* Previous Reports on the Same Tutor */}
+      {reportHistory.length > 0 && (
+        <div
+          className={`border p-6 rounded-2xl shadow-xs space-y-4 ${
+            isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200'
+          }`}
+        >
+          <div className="flex items-center gap-2 border-b pb-3">
+            <IconHistory className="w-5 h-5 text-amber-500" />
+            <h3 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              Prior Complaint History for {report.reportedUser?.name} ({reportHistory.length} previous tickets)
+            </h3>
+          </div>
+
+          <div className="space-y-2.5">
+            {reportHistory.map((item) => (
+              <Link
+                key={item.id}
+                to={`/admin/reports/${item.id}`}
+                className={`p-3 rounded-xl border flex items-center justify-between transition-all block ${
+                  isDark ? 'bg-slate-950/70 border-slate-800 hover:border-slate-700' : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                      {item.reason?.replace('_', ' ')}
+                    </span>
+                    <span className="text-xs text-slate-400 font-mono">#{item.id}</span>
+                  </div>
+                  <p className={`text-[11px] truncate mt-1 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                    {item.description}
+                  </p>
+                </div>
+                <span
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase shrink-0 border ml-2 ${
+                    item.status === 'action_taken'
+                      ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30'
+                      : 'bg-amber-500/10 text-amber-500 border-amber-500/30'
+                  }`}
+                >
+                  {item.status?.replace('_', ' ')}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

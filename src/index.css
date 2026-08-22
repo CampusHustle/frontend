@@ -147,6 +147,23 @@
   }
 }
 
+@utility tab-chip {
+  background-color: var(--color-surface-container-low);
+  color: var(--color-on-surface-variant);
+  border: 1px solid var(--color-outline-variant);
+  transition: all 150ms ease;
+  &:hover {
+    background-color: var(--color-surface-container);
+    color: var(--color-on-surface);
+  }
+}
+
+@utility tab-chip-active {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+
 @layer base {
   :root {
     --glass-bg: rgba(255, 255, 255, 0.85);

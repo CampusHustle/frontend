@@ -339,7 +339,7 @@ export default function TutorBookingRequestScreen({ user, onLogout, onNavigate }
                 className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   activeTab === tab.key
                     ? 'bg-primary text-on-primary shadow-sm'
-                    : 'bg-surface-low border border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                    : 'bg-surface-container-low dark:bg-surface-container-high border border-outline-variant/60 text-on-surface-variant dark:text-slate-200 hover:text-on-surface hover:bg-surface-container'
                 }`}
               >
                 {tab.label}
@@ -347,8 +347,8 @@ export default function TutorBookingRequestScreen({ user, onLogout, onNavigate }
                   <span
                     className={`ml-1.5 rounded-full px-1.5 text-[10px] font-bold ${
                       activeTab === tab.key
-                        ? 'bg-white/20 text-on-primary'
-                        : 'bg-surface-container text-on-surface-variant'
+                        ? 'bg-on-primary/20 text-on-primary'
+                        : 'bg-surface-container-high dark:bg-surface-container-highest text-on-surface-variant dark:text-slate-200'
                     }`}
                   >
                     {count}
