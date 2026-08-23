@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   IconCircleCheckFilled,
   IconAlertCircleFilled,
@@ -12,6 +13,9 @@ import {
   IconUpload,
   IconBook,
   IconSearch,
+  IconClock,
+  IconReceipt,
+  IconX,
 } from '@tabler/icons-react'
 import AppNavbar from '../components/AppNavbar.jsx'
 import Footer from '../components/Footer.jsx'
@@ -19,7 +23,159 @@ import EditProfileModal from '../components/EditProfileModal.jsx'
 import AvailabilityManager from '../components/AvailabilityManager.jsx'
 import DeleteNoteModal from '../components/DeleteNoteModal.jsx'
 import { switchUserRole } from '../api/authApi.js'
-import { deleteNote, getMyUploadedNotes } from '../api/noteApi.js'
+import { deleteNote, getMyUploadedNotes, getIncomingPurchases, updatePurchaseStatus } from '../api/noteApi.js'
+import { queryKeys } from '../api/queryClient.js'
+import { API_BASE_URL } from '../config/env.js'
+
+function resolveAssetUrl(url) {
+  if (!url || typeof url !== 'string') return ''
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:') || url.startsWith('data:')) return url
+  return `${API_BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`
+}
+
+/**
+ * Tutor-facing queue of manual payment confirmations submitted for this
+ * tutor's notes. Approving grants the student download access server-side;
+ * rejecting lets the student resubmit corrected proof.
+ */
+function PaymentVerificationsSection() {
+  const queryClient = useQueryClient()
+  const { data: purchases = [], isLoading, refetch } = useQuery({
+    queryKey: queryKeys.incomingPurchases(),
+    queryFn: async () => {
+      const list = await getIncomingPurchases({ status: 'pending' })
+      return Array.isArray(list) ? list : []
+    },
+  })
+  const [busyId, setBusyId] = useState(null)
+  const [actionError, setActionError] = useState('')
+
+  async function handleDecision(purchaseId, status) {
+    setBusyId(purchaseId)
+    setActionError('')
+    try {
+      await updatePurchaseStatus(purchaseId, status)
+      // Refresh the queue and everything affected by the unlock decision
+      await queryClient.invalidateQueries({ queryKey: queryKeys.incomingPurchases() })
+      queryClient.invalidateQueries({ queryKey: ['notes'] })
+      queryClient.invalidateQueries({ queryKey: ['note'] })
+    } catch (err) {
+      setActionError(err?.message || 'Could not process this payment. Try again.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function handleRefresh() {
+    setActionError('')
+    await refetch()
+  }
+
+  return (
+    <section className="mt-6 rounded-xl border border-surface-variant bg-surface-lowest p-5 shadow-level-1" data-testid="payment-verifications">
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-2">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary-container/20 text-amber-500">
+            <IconReceipt size={18} />
+          </span>
+          <div>
+            <h3 className="font-display text-base font-bold text-primary">Payment Verifications</h3>
+            <p className="text-xs text-on-surface-variant">Manual transfers students sent for your notes</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={handleRefresh}
+          aria-label="Refresh verification queue"
+          className="rounded-lg border border-surface-variant p-2 text-on-surface-variant hover:text-primary hover:border-primary transition-colors cursor-pointer"
+        >
+          <IconRefresh size={14} className={isLoading ? 'animate-spin' : ''} />
+        </button>
+      </div>
+
+      {actionError && (
+        <p className="mb-3 rounded-lg bg-error/10 border border-error/20 px-3 py-2 text-xs font-semibold text-error">{actionError}</p>
+      )}
+
+      {isLoading ? (
+        <p className="text-xs text-on-surface-variant py-4 text-center">Loading pending payments…</p>
+      ) : purchases.length === 0 ? (
+        <p className="text-xs text-on-surface-variant py-4 text-center">No payment confirmations waiting for review.</p>
+      ) : (
+        <ul className="space-y-3">
+          {purchases.map((purchase) => {
+            const key = purchase._id || purchase.id
+            const student = purchase.studentId || {}
+            const noteDoc = purchase.noteId || {}
+            const receiptUrl = resolveAssetUrl(purchase.receiptUrl)
+            const isBusy = busyId === key
+            return (
+              <li key={key} className="rounded-xl border border-surface-variant bg-surface-low p-3.5 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-on-surface truncate">{noteDoc.title || 'Untitled Note'}</p>
+                    <p className="text-xs text-on-surface-variant mt-0.5">
+                      {student.name || 'Student'} · {purchase.paymentMethod?.toUpperCase() || 'Transfer'} · Ref{' '}
+                      <span className="font-mono font-semibold text-on-surface">{purchase.transactionRef}</span>
+                    </p>
+                    {purchase.payerName && (
+                      <p className="text-[11px] text-outline mt-0.5">Payer: {purchase.payerName}{purchase.payerPhone ? ` · ${purchase.payerPhone}` : ''}</p>
+                    )}
+                  </div>
+                  <span className="shrink-0 rounded-full bg-secondary-container/15 px-2.5 py-1 text-xs font-extrabold text-secondary">
+                    {purchase.price ?? noteDoc.price ?? '—'} ETB
+                  </span>
+                </div>
+
+                {receiptUrl && (
+                  <a
+                    href={receiptUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid={`receipt-link-${key}`}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline cursor-pointer"
+                  >
+                    <IconReceipt size={14} />
+                    View Payment Receipt Proof
+                  </a>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-300">
+                    <IconClock size={13} />
+                    Submitted {new Date(purchase.createdAt).toLocaleDateString()} — awaiting your review
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleDecision(key, 'failed')}
+                      data-testid={`reject-purchase-${key}`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-error/40 px-3 py-1.5 text-xs font-bold text-error hover:bg-error/10 transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      <IconX size={13} />
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleDecision(key, 'completed')}
+                      data-testid={`approve-purchase-${key}`}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      <IconCircleCheckFilled size={13} />
+                      {isBusy ? 'Processing…' : 'Approve & Unlock'}
+                    </button>
+                  </div>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
 
 function initialsOf(name) {
   return (name || '')
@@ -303,6 +459,9 @@ function MyNotesSection({ notes = [], onEditNote, onDeleteNote, onUploadNew, use
                   <img
                     src={note.coverImage || 'https://images.unsplash.com/photo-1516116216624-53e697fedbea?w=400&q=80'}
                     alt={note.title || 'Note Cover'}
+                    onError={(e) => {
+                      e.currentTarget.src = 'https://images.unsplash.com/photo-1516116216624-53e697fedbea?w=400&q=80'
+                    }}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                   <div className="absolute top-3 left-3">
@@ -324,9 +483,15 @@ function MyNotesSection({ notes = [], onEditNote, onDeleteNote, onUploadNew, use
                       {note.course || note.department || 'General Academic'}
                     </div>
 
-                    <h4 className="line-clamp-2 font-display text-base font-bold leading-snug text-primary transition-colors group-hover:text-primary-container">
+                    <h4 className="line-clamp-1 font-display text-base font-bold leading-snug text-primary transition-colors group-hover:text-primary-container">
                       {note.title || 'Untitled Note'}
                     </h4>
+
+                    {note.description ? (
+                      <p className="mt-1.5 line-clamp-2 text-xs text-on-surface-variant leading-relaxed">
+                        {note.description}
+                      </p>
+                    ) : null}
                   </div>
 
                   {/* Author Meta Row */}
@@ -398,11 +563,12 @@ export default function ProfileScreen({
   } catch {
     // Rendered outside Router context
   }
+  const queryClient = useQueryClient()
   const [localUser, setLocalUser] = useState(null)
   const [isEditing, setIsEditing] = useState(false)
   const [savedToast, setSavedToast] = useState('')
   const [toastType, setToastType] = useState('success')
-  const [localNotes, setLocalNotes] = useState(null)
+  const [deletedNoteIds, setDeletedNoteIds] = useState(() => new Set())
   const [noteToDelete, setNoteToDelete] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [switchingRole, setSwitchingRole] = useState(false)
@@ -410,7 +576,6 @@ export default function ProfileScreen({
 
   const activeUser = localUser || user || null
   const isTutor = activeUser?.role === 'tutor' || activeUser?.isTutor === true
-  const notes = localNotes !== null ? localNotes : userNotes
 
   const showToast = (message, type = 'success') => {
     setSavedToast(message)
@@ -418,30 +583,31 @@ export default function ProfileScreen({
     setTimeout(() => setSavedToast(''), 3000)
   }
 
-  // Always sync own notes from the API and merge with locally added ones
-  useEffect(() => {
-    const userId = activeUser?._id || activeUser?.id
-    if (!userId) return undefined
-    let isMounted = true
-    getMyUploadedNotes(userId)
-      .then((res) => {
-        if (!isMounted) return
-        const fetched = res?.notes || res?.data || []
-        setLocalNotes((prev) => {
-          const base = prev !== null ? prev : userNotes || []
-          const merged = [...base]
-          fetched.forEach((n) => {
-            const key = n.id || n._id
-            if (!merged.some((m) => (m.id || m._id) === key)) merged.push(n)
-          })
-          return merged
-        })
-      })
-      .catch(() => {})
-    return () => {
-      isMounted = false
-    }
-  }, [userNotes, activeUser?._id, activeUser?.id])
+  // Always sync own notes from the API cache
+  const activeUserId = activeUser?._id || activeUser?.id
+  const { data: fetchedNotes } = useQuery({
+    queryKey: queryKeys.myNotes(activeUserId),
+    queryFn: async () => {
+      const res = await getMyUploadedNotes(activeUserId)
+      return res?.notes || res?.data || []
+    },
+    enabled: Boolean(activeUserId),
+  })
+
+  // Server list minus any notes the user just deleted, with real covers resolved from the DB docs
+  const notes = useMemo(() => {
+    const base = (fetchedNotes ?? userNotes).map((n) => ({
+      ...n,
+      coverImage: resolveAssetUrl(
+        n.coverImageUrl ||
+        n.coverImage ||
+        n.previewImages?.[0] ||
+        (typeof n.fileUrl === 'string' && /\.(jpe?g|png|webp|gif|avif)$/i.test(n.fileUrl) ? n.fileUrl : null)
+      ) || undefined,
+    }))
+    if (deletedNoteIds.size === 0) return base
+    return base.filter((n) => !deletedNoteIds.has(n.id || n._id))
+  }, [fetchedNotes, userNotes, deletedNoteIds])
 
   const handleSaveProfile = (updatedUser) => {
     setLocalUser(updatedUser)
@@ -500,10 +666,15 @@ export default function ProfileScreen({
 
     try {
       await deleteNote(id)
-      setLocalNotes((prev) =>
-        (prev !== null ? prev : userNotes).filter((n) => (n.id || n._id) !== id)
-      )
+      setDeletedNoteIds((prev) => {
+        const next = new Set(prev)
+        next.add(id)
+        return next
+      })
       onDeleteNote?.(id)
+      // Keep cached lists consistent with the deletion
+      await queryClient.invalidateQueries({ queryKey: queryKeys.myNotes(activeUserId) })
+      queryClient.invalidateQueries({ queryKey: ['notes'] })
       showToast('Note material deleted successfully!', 'success')
     } catch (err) {
       showToast(err?.message || 'Failed to delete note. Please try again.', 'error')
@@ -599,6 +770,12 @@ export default function ProfileScreen({
         {isTutor && (
           <div className="mt-6">
             <AvailabilityManager />
+          </div>
+        )}
+
+        {isTutor && (
+          <div className="mt-6">
+            <PaymentVerificationsSection />
           </div>
         )}
 
