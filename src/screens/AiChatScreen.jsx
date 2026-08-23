@@ -23,7 +23,7 @@ import {
   IconX,
 } from '@tabler/icons-react'
 import AppNavbar from '../components/AppNavbar.jsx'
-import { askFelatAi } from '../api/aiApi.js'
+import { askFelatAi, getAiConversations, getAiConversationMessages, deleteAiConversation } from '../api/aiApi.js'
 import { getCurrentUserProfile } from '../api/authApi.js'
 import { loadSessionUser } from '../utils/session.js'
 
@@ -114,6 +114,16 @@ function removeStoredSession(userId, sessionId) {
   } catch {
     /* ignore quota errors */
   }
+}
+
+function mapServerMessages(serverMessages = []) {
+  return serverMessages.map((m) => ({
+    id: m._id || m.id,
+    role: m.role === 'assistant' ? 'ai' : 'user',
+    content: m.content,
+    timestamp: new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    attachment: null,
+  }))
 }
 
 const SUBJECT_PRESETS = [
@@ -467,6 +477,35 @@ export default function AiChatScreen({ user, onLogout, onNavigate }) {
     currentSessionIdRef.current = activeSessionId
   }, [activeSessionId])
 
+  // Merge persisted conversations from the database into the sidebar
+  useEffect(() => {
+    let isMounted = true
+    getAiConversations()
+      .then((res) => {
+        if (!isMounted) return
+        const convs = Array.isArray(res?.conversations) ? res.conversations : []
+        if (convs.length === 0) return
+        setSessions((prev) => {
+          const known = new Set(prev.map((s) => s.serverId).filter(Boolean))
+          const fromServer = convs
+            .filter((c) => !known.has(c._id))
+            .map((c) => ({
+              id: `srv-${c._id}`,
+              serverId: c._id,
+              title: c.title || 'Study chat',
+              date: new Date(c.lastMessageAt || c.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' }),
+              createdAt: new Date(c.lastMessageAt || c.createdAt).getTime(),
+            }))
+          if (fromServer.length === 0) return prev
+          return [...fromServer, ...prev].sort((a, b) => b.createdAt - a.createdAt)
+        })
+      })
+      .catch(() => {})
+    return () => {
+      isMounted = false
+    }
+  }, [currentUserId])
+
   // Sync sessions to user-scoped localStorage
   useEffect(() => {
     saveStoredSessions(currentUserId, sessions)
@@ -501,10 +540,26 @@ export default function AiChatScreen({ user, onLogout, onNavigate }) {
     setDraft('')
     setAttachedFile(null)
     setIsTyping(false)
+
+    // Server history wins over the local cache once it loads
+    const sess = sessions.find((s) => s.id === sessId)
+    if (sess?.serverId) {
+      getAiConversationMessages(sess.serverId)
+        .then((res) => {
+          if (currentSessionIdRef.current !== sessId) return
+          const mapped = mapServerMessages(res?.messages || [])
+          if (mapped.length > 0) setMessages(mapped)
+        })
+        .catch(() => {})
+    }
   }
 
   const handleDeleteSession = (e, sessId) => {
     e?.stopPropagation?.()
+    const target = sessions.find((s) => s.id === sessId)
+    if (target?.serverId) {
+      deleteAiConversation(target.serverId).catch(() => {})
+    }
     removeStoredSession(currentUserIdRef.current, sessId)
     const remaining = sessions.filter((s) => s.id !== sessId)
     setSessions(remaining)
@@ -526,7 +581,10 @@ export default function AiChatScreen({ user, onLogout, onNavigate }) {
       clearInterval(streamingTimerRef.current)
       streamingTimerRef.current = null
     }
-    sessions.forEach((s) => removeStoredSession(currentUserIdRef.current, s.id))
+    sessions.forEach((s) => {
+      if (s.serverId) deleteAiConversation(s.serverId).catch(() => {})
+      removeStoredSession(currentUserIdRef.current, s.id)
+    })
     setSessions([])
     saveStoredSessions(currentUserIdRef.current, [])
     setActiveSessionId(null)
@@ -587,6 +645,7 @@ export default function AiChatScreen({ user, onLogout, onNavigate }) {
       const finalPromptText = content || (currentAttachment ? `Analyze attached document: ${currentAttachment.name}` : '')
 
       let currentSessionId = activeSessionId
+      let existingConversationId = null
 
       // Create new session if none is active or current is empty
       if (!currentSessionId || messages.length === 0) {
@@ -600,6 +659,9 @@ export default function AiChatScreen({ user, onLogout, onNavigate }) {
         }
         setSessions((prev) => [newSess, ...prev.filter((s) => s.id !== currentSessionId)])
         setActiveSessionId(currentSessionId)
+      } else {
+        existingConversationId =
+          sessions.find((s) => s.id === currentSessionId)?.serverId || null
       }
 
       currentSessionIdRef.current = currentSessionId
@@ -636,7 +698,17 @@ export default function AiChatScreen({ user, onLogout, onNavigate }) {
         const res = await askFelatAi({
           question: questionPayload,
           file: currentAttachment?.file,
+          conversationId: existingConversationId || undefined,
         })
+
+        if (res?.conversationId && !existingConversationId) {
+          setSessions((prev) =>
+            prev.map((s) =>
+              s.id === currentSessionId ? { ...s, serverId: res.conversationId } : s
+            )
+          )
+        }
+
         fullReply =
           res?.answer ||
           "I'm Felat (ፈላጥ), your AI study companion. How can I help you master this concept?"
@@ -691,7 +763,7 @@ export default function AiChatScreen({ user, onLogout, onNavigate }) {
         }
       }, 15)
     },
-    [draft, attachedFile, isTyping, selectedSubject, messages, activeSessionId]
+    [draft, attachedFile, isTyping, selectedSubject, messages, activeSessionId, sessions]
   )
 
   const handleCopy = (id, text) => {
