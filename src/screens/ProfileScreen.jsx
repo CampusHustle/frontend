@@ -208,7 +208,7 @@ function isUserOwnedNote(note, activeUser) {
   return false
 }
 
-function MyNotesSection({ notes = [], onEditNote, onDeleteNote, onUploadNew, user }) {
+function MyNotesSection({ notes = [], onEditNote, onDeleteNote, onUploadNew, user, isLoading }) {
   const [searchQuery, setSearchQuery] = useState('')
 
   const userOwnedNotes = useMemo(() => {
@@ -270,7 +270,12 @@ function MyNotesSection({ notes = [], onEditNote, onDeleteNote, onUploadNew, use
         </div>
       </div>
 
-      {userOwnedNotes.length === 0 ? (
+      {isLoading ? (
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-surface-variant bg-surface-low p-10 text-center">
+          <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <p className="text-sm font-medium text-on-surface-variant">Loading your notes…</p>
+        </div>
+      ) : userOwnedNotes.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-surface-variant bg-surface-low p-10 text-center">
           <div className="flex size-14 items-center justify-center rounded-2xl bg-surface-container text-on-surface-variant mb-3 shadow-xs">
             <IconBook size={28} />
@@ -442,7 +447,7 @@ export default function ProfileScreen({
 
   // Always sync own notes from the API cache
   const activeUserId = activeUser?._id || activeUser?.id
-  const { data: fetchedNotes } = useQuery({
+  const { data: fetchedNotes, isLoading: notesLoading } = useQuery({
     queryKey: queryKeys.myNotes(activeUserId),
     queryFn: async () => {
       const res = await getMyUploadedNotes(activeUserId)
@@ -666,6 +671,7 @@ export default function ProfileScreen({
           onDeleteNote={handleDeleteClick}
           onUploadNew={handleUploadNew}
           user={activeUser}
+          isLoading={notesLoading}
         />
 
         <div className="mt-6 flex justify-center">
