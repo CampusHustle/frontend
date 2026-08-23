@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { IconRefresh } from '@tabler/icons-react'
 import AppNavbar from '../components/AppNavbar.jsx'
 import BookingCard from '../components/BookingCard.jsx'
@@ -8,6 +9,7 @@ import {
   getUserBookings,
   updateBookingStatus as updateLiveBookingStatus,
 } from '../api/bookingApi.js'
+import { queryKeys } from '../api/queryClient.js'
 
 const STATUS_TABS = [
   { key: 'all', label: 'All' },
@@ -17,72 +19,39 @@ const STATUS_TABS = [
   { key: 'cancelled', label: 'Cancelled' },
 ]
 
+function formatBooking(b) {
+  return {
+    ...b,
+    id: b._id || b.id,
+    tutorName: b.tutorId?.name || b.tutorName || 'Tutor',
+    tutorProfilePicUrl: b.tutorId?.profilePicUrl || b.tutorPic || b.tutorProfilePicUrl || '',
+    studentName: b.studentId?.name || b.studentName || 'Student',
+    scheduledDate: b.availabilityId
+      ? `${b.availabilityId.dayOfWeek || ''} at ${b.availabilityId.startTime || ''}`.trim() || 'Upcoming'
+      : b.time || b.scheduledDate || 'Upcoming',
+    subject: b.subject || 'Tutoring Session',
+    title: b.title || b.subject || 'Tutoring Session',
+    price: b.price || b.tutorId?.hourlyRate || 35,
+  }
+}
+
 export default function BookingScreen({ user, onLogout, onNavigate }) {
-  const [bookings, setBookings] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
   const [activeTab, setActiveTab] = useState('all')
   const [toastMsg, setToastMsg] = useState(null)
   const [consentBookingId, setConsentBookingId] = useState(null)
+  const queryClient = useQueryClient()
 
-  /* ── load student bookings exclusively from live API ── */
-  const loadBookings = useCallback(async () => {
-    setError(null)
-    try {
+  /* ── load student bookings from the API (cached for the session) ── */
+  const { data: bookings = [], isLoading: loading, error, refetch } = useQuery({
+    queryKey: queryKeys.bookings(user?._id || user?.id),
+    queryFn: async () => {
       const res = await getUserBookings({ role: 'student' })
       const list = res?.data || res?.bookings || []
-      const formatted = list.map((b) => ({
-        ...b,
-        id: b._id || b.id,
-        tutorName: b.tutorId?.name || b.tutorName || 'Tutor',
-        tutorProfilePicUrl: b.tutorId?.profilePicUrl || b.tutorPic || b.tutorProfilePicUrl || '',
-        studentName: b.studentId?.name || b.studentName || 'Student',
-        scheduledDate: b.availabilityId
-          ? `${b.availabilityId.dayOfWeek || ''} at ${b.availabilityId.startTime || ''}`.trim() || 'Upcoming'
-          : b.time || b.scheduledDate || 'Upcoming',
-        subject: b.subject || 'Tutoring Session',
-        title: b.title || b.subject || 'Tutoring Session',
-        price: b.price || b.tutorId?.hourlyRate || 35,
-      }))
-      setBookings(formatted)
-    } catch (err) {
-      setError(err?.message || 'Failed to load bookings. Please try again.')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+      return list.map(formatBooking)
+    },
+  })
 
-  useEffect(() => {
-    let isMounted = true
-    getUserBookings({ role: 'student' })
-      .then((res) => {
-        if (!isMounted) return
-        const list = res?.data || res?.bookings || []
-        const formatted = list.map((b) => ({
-          ...b,
-          id: b._id || b.id,
-          tutorName: b.tutorId?.name || b.tutorName || 'Tutor',
-          tutorProfilePicUrl: b.tutorId?.profilePicUrl || b.tutorPic || b.tutorProfilePicUrl || '',
-          studentName: b.studentId?.name || b.studentName || 'Student',
-          scheduledDate: b.availabilityId
-            ? `${b.availabilityId.dayOfWeek || ''} at ${b.availabilityId.startTime || ''}`.trim() || 'Upcoming'
-            : b.time || b.scheduledDate || 'Upcoming',
-          subject: b.subject || 'Tutoring Session',
-          title: b.title || b.subject || 'Tutoring Session',
-          price: b.price || b.tutorId?.hourlyRate || 35,
-        }))
-        setBookings(formatted)
-      })
-      .catch((err) => {
-        if (isMounted) setError(err?.message || 'Failed to load bookings. Please try again.')
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false)
-      })
-    return () => {
-      isMounted = false
-    }
-  }, [])
+  const loadBookings = useCallback(() => refetch(), [refetch])
 
   /* ── toast helper ── */
   function showToast(msg) {
@@ -91,17 +60,19 @@ export default function BookingScreen({ user, onLogout, onNavigate }) {
   }
 
   async function handleStatusChange(id, newStatus) {
+    const bookingKey = queryKeys.bookings(user?._id || user?.id)
     const prevBooking = bookings.find((b) => b.id === id)
     const prevStatus = prevBooking?.status
 
-    setBookings((prev) =>
+    // Optimistically update the cached list
+    queryClient.setQueryData(bookingKey, (prev = []) =>
       prev.map((b) => (b.id === id ? { ...b, _prevStatus: prevStatus, status: newStatus } : b)),
     )
 
     try {
       const res = await updateLiveBookingStatus(id, newStatus)
       const updatedData = res?.data || res?.booking || res
-      setBookings((prev) =>
+      queryClient.setQueryData(bookingKey, (prev = []) =>
         prev.map((b) => (b.id === id ? { ...b, ...updatedData, status: newStatus } : b)),
       )
       const labels = {
@@ -112,7 +83,7 @@ export default function BookingScreen({ user, onLogout, onNavigate }) {
       }
       showToast(labels[newStatus] ?? 'Status updated.')
     } catch (err) {
-      setBookings((prev) =>
+      queryClient.setQueryData(bookingKey, (prev = []) =>
         prev.map((b) =>
           b.id === id ? { ...b, status: b._prevStatus ?? prevStatus ?? b.status } : b,
         ),
@@ -222,7 +193,7 @@ export default function BookingScreen({ user, onLogout, onNavigate }) {
               role="alert"
               className="rounded-xl border border-error-container bg-error-container text-on-error-container px-4 py-3 text-sm flex items-center justify-between"
             >
-              {error}
+              {error?.message || 'Failed to load bookings. Please try again.'}
               <button
                 type="button"
                 onClick={loadBookings}

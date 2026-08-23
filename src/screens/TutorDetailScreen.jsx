@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import {
   IconArrowLeft,
@@ -405,10 +406,31 @@ export default function TutorDetailScreen({ user, onLogout, onNavigate, availabl
   const [selected, setSelected] = useState(null)
   const [confirmation, setConfirmation] = useState('')
   const [bookingStatus, setBookingStatus] = useState(initialBookingStatus)
-  const [tutor, setTutor] = useState(null)
   const [slots, setSlots] = useState(() => buildSlots(id ?? 'unknown'))
   const loadingSlots = false
 
+  const { data: tutor } = useQuery({
+    queryKey: ['tutor', id],
+    queryFn: async () => {
+      const res = await getTutorById(id)
+      if (!res?.user) return null
+      const doc = res.user
+      const rawRating = typeof doc.rating === 'object' && doc.rating !== null ? doc.rating : {}
+      return {
+        ...doc,
+        id: doc._id || doc.id,
+        rating: {
+          knowledge: typeof rawRating.knowledge === 'number' ? rawRating.knowledge : 5.0,
+          communication: typeof rawRating.communication === 'number' ? rawRating.communication : 5.0,
+          punctuality: typeof rawRating.punctuality === 'number' ? rawRating.punctuality : 5.0,
+          count: typeof rawRating.count === 'number' ? rawRating.count : 1,
+        },
+      }
+    },
+    enabled: Boolean(id),
+  })
+
+  // Live availability always refreshes — it changes as other students book
   useEffect(() => {
     if (!id) return
     let isMounted = true
@@ -423,30 +445,6 @@ export default function TutorDetailScreen({ user, onLogout, onNavigate, availabl
         }
       })
       .catch(() => {})
-
-    async function fetchTutorProfile() {
-      try {
-        const res = await getTutorById(id)
-        if (isMounted && res?.user) {
-          const doc = res.user
-          const rawRating = typeof doc.rating === 'object' && doc.rating !== null ? doc.rating : {}
-          setTutor({
-            ...doc,
-            id: doc._id || doc.id,
-            rating: {
-              knowledge: typeof rawRating.knowledge === 'number' ? rawRating.knowledge : 5.0,
-              communication: typeof rawRating.communication === 'number' ? rawRating.communication : 5.0,
-              punctuality: typeof rawRating.punctuality === 'number' ? rawRating.punctuality : 5.0,
-              count: typeof rawRating.count === 'number' ? rawRating.count : 1,
-            },
-          })
-        }
-      } catch {
-        // Not found or error
-      }
-    }
-
-    fetchTutorProfile()
 
     return () => {
       isMounted = false

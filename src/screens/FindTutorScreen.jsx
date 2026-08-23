@@ -1,10 +1,21 @@
 import { useMemo, useState, useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import {
   IconCircleCheckFilled,
   IconStarFilled,
   IconLoader2,
 } from '@tabler/icons-react'
 import { searchTutors, getSkillTags } from '../api/tutorApi.js'
+import { queryKeys } from '../api/queryClient.js'
+
+function useDebouncedValue(value, delay = 250) {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delay)
+    return () => clearTimeout(timer)
+  }, [value, delay])
+  return debounced
+}
 import Footer from '../components/Footer.jsx'
 import AppNavbar from '../components/AppNavbar.jsx'
 
@@ -129,72 +140,46 @@ export default function FindTutorScreen({ user, onLogout, onNavigate }) {
   const [minRating, setMinRating] = useState(0)
   const [sortBy, setSortBy] = useState('rating')
   const [visibleCount, setVisibleCount] = useState(VISIBLE_STEP)
-  const [tutorList, setTutorList] = useState([])
-  const [skillTags, setSkillTags] = useState([])
-  const [isLoading, setIsLoading] = useState(false)
 
-  // Fetch canonical skill tags on mount
-  useEffect(() => {
-    let isMounted = true
-    async function loadTags() {
-      try {
-        const res = await getSkillTags()
-        if (isMounted && res?.tags && Array.isArray(res.tags)) {
-          setSkillTags(res.tags)
-        }
-      } catch {
-        // Fallback to static tags if network is unavailable
-      }
-    }
-    loadTags()
-    return () => {
-      isMounted = false
-    }
-  }, [])
+  const debouncedQuery = useDebouncedValue(query)
 
-  // Live search and filter querying
-  useEffect(() => {
-    let isMounted = true
+  // Fetch canonical skill tags once per session
+  const { data: skillTags = [] } = useQuery({
+    queryKey: queryKeys.skillTags(),
+    queryFn: async () => {
+      const res = await getSkillTags()
+      return res?.tags && Array.isArray(res.tags) ? res.tags : []
+    },
+  })
 
-    const timer = setTimeout(async () => {
-      setIsLoading(true)
-      try {
-        const res = await searchTutors({
-          q: query.trim() || undefined,
-          department: selectedDepts.length === 1 ? selectedDepts[0] : undefined,
-          maxPrice: maxRate < 500 ? maxRate : undefined,
-          minRating: minRating > 0 ? minRating : undefined,
-          sortBy: sortBy === 'Price: Low to High' ? 'price_asc' : sortBy === 'Highest Rated' ? 'rating' : 'rating',
-          excludeUserId: user?._id || user?.id || undefined,
-        })
+  // Live search and filter querying — cached per filter combination
+  const tutorParams = useMemo(() => ({
+    q: debouncedQuery.trim() || undefined,
+    department: selectedDepts.length === 1 ? selectedDepts[0] : undefined,
+    maxPrice: maxRate < 500 ? maxRate : undefined,
+    minRating: minRating > 0 ? minRating : undefined,
+    sortBy: sortBy === 'Price: Low to High' ? 'price_asc' : sortBy === 'Highest Rated' ? 'rating' : 'rating',
+    excludeUserId: user?._id || user?.id || undefined,
+  }), [debouncedQuery, selectedDepts, maxRate, minRating, sortBy, user])
 
-        if (isMounted && res?.tutors && Array.isArray(res.tutors) && res.tutors.length > 0) {
-          const formatted = res.tutors.map((t) => ({
-            ...t,
-            id: t._id || t.id,
-            rating: t.rating?.knowledge
-              ? t.rating
-              : { knowledge: 5.0, count: 1, communication: 5.0, punctuality: 5.0 },
-          }))
-          setTutorList(formatted)
-        } else if (isMounted && res?.tutors && Array.isArray(res.tutors) && res.tutors.length === 0) {
-          // Empty result from backend
-          if (query || selectedDepts.length > 0) {
-            setTutorList([])
-          }
-        }
-      } catch {
-        // Retain initial seed list on offline test mock
-      } finally {
-        if (isMounted) setIsLoading(false)
-      }
-    }, 200)
+  const { data: tutorList = [], isLoading } = useQuery({
+    queryKey: queryKeys.tutors(tutorParams),
+    queryFn: async () => {
+      const res = await searchTutors(tutorParams)
+      if (!res?.tutors || !Array.isArray(res.tutors)) return []
+      return res.tutors.map((t) => ({
+        ...t,
+        id: t._id || t.id,
+        rating: t.rating?.knowledge
+          ? t.rating
+          : { knowledge: 5.0, count: 1, communication: 5.0, punctuality: 5.0 },
+      }))
+    },
+    placeholderData: (prev) => prev,
+  })
 
-    return () => {
-      isMounted = false
-      clearTimeout(timer)
-    }
-  }, [query, selectedDepts, maxRate, minRating, sortBy, user])
+  // placeholderData keeps the previous tutor list visible while a new search loads
+  const displayedTutors = tutorList
 
   const handleDeptToggle = (dept) => {
     setSelectedDepts((prev) =>
@@ -207,7 +192,7 @@ export default function FindTutorScreen({ user, onLogout, onNavigate }) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return tutorList.filter((t) => {
+    return displayedTutors.filter((t) => {
       const tutorId = String(t._id || t.id || '')
       if (currentUserId && tutorId === currentUserId) return false
       const matchDept = selectedDepts.length === 0 || selectedDepts.includes(t.department)
@@ -228,7 +213,7 @@ export default function FindTutorScreen({ user, onLogout, onNavigate }) {
         (Array.isArray(t.skillsTeaching) && t.skillsTeaching.some((s) => s.toLowerCase().includes(q)))
       return matchDept && matchRate && matchRating && matchQuery
     })
-  }, [tutorList, query, selectedDepts, maxRate, minRating, currentUserId])
+  }, [displayedTutors, query, selectedDepts, maxRate, minRating, currentUserId])
 
   const visibleTutors = useMemo(
     () => filtered.slice(0, visibleCount),
