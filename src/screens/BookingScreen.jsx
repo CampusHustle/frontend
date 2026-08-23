@@ -4,6 +4,7 @@ import { IconRefresh } from '@tabler/icons-react'
 import AppNavbar from '../components/AppNavbar.jsx'
 import BookingCard from '../components/BookingCard.jsx'
 import ConsentModal from '../components/ConsentModal.jsx'
+import RateTutorModal from '../components/RateTutorModal.jsx'
 import Footer from '../components/Footer.jsx'
 import {
   getUserBookings,
@@ -39,6 +40,7 @@ export default function BookingScreen({ user, onLogout, onNavigate }) {
   const [activeTab, setActiveTab] = useState('all')
   const [toastMsg, setToastMsg] = useState(null)
   const [consentBookingId, setConsentBookingId] = useState(null)
+  const [rateBookingId, setRateBookingId] = useState(null)
   const queryClient = useQueryClient()
 
   /* ── load student bookings from the API (cached for the session) ── */
@@ -111,6 +113,8 @@ export default function BookingScreen({ user, onLogout, onNavigate }) {
   const consentPeer = consentBookingId
     ? bookings.find((b) => b.id === consentBookingId)?.tutorName ?? 'this tutor'
     : ''
+
+  const rateBooking = rateBookingId ? bookings.find((b) => b.id === rateBookingId) : null
 
   function handleConsentConfirm() {
     setConsentBookingId(null)
@@ -218,12 +222,23 @@ export default function BookingScreen({ user, onLogout, onNavigate }) {
               onChat={() => handleOpenChat(booking)}
               onCancel={(id) => handleStatusChange(id, 'cancelled')}
               onShareContact={(id) => setConsentBookingId(id)}
+              onRate={(id) => setRateBookingId(id)}
             />
           ))}
         </div>
       </main>
 
       <Footer onNavigate={onNavigate} user={user} />
+
+      {rateBooking && (
+        <RateTutorModal
+          isOpen
+          booking={{ id: rateBooking.id }}
+          tutorName={rateBooking.tutorName}
+          onClose={() => setRateBookingId(null)}
+          onSubmitted={() => showToast('Review submitted — thanks for the feedback!')}
+        />
+      )}
 
       {/* toast */}
       {toastMsg && (

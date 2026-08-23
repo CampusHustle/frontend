@@ -19,3 +19,13 @@ export async function createReview(reviewData) {
 export async function getUserReviews(userId, params = {}) {
   return apiClient.get(API_ENDPOINTS.REVIEWS.BY_USER(userId), { params })
 }
+
+/**
+ * Fetches the review attached to a specific booking (participants only).
+ * Used to detect the "already rated" state before showing the rating form.
+ * @param {string} bookingId
+ * @returns {Promise<{ success: boolean, exists: boolean, review: Object|null }>}
+ */
+export async function getBookingReview(bookingId) {
+  return apiClient.get(API_ENDPOINTS.REVIEWS.BOOKING(bookingId))
+}
