@@ -147,6 +147,7 @@ export default function NoteDetailScreen({ user, onNavigate, onLogout }) {
       })
     },
     enabled: Boolean(noteId),
+    refetchOnMount: true,
   })
 
   const handleMakePayment = () => {
