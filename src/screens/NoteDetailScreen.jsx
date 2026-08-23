@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import {
   IconChevronRight,
   IconCircleCheckFilled,
@@ -11,14 +11,88 @@ import DocumentCarousel from '../components/DocumentCarousel.jsx'
 import PurchaseCard from '../components/PurchaseCard.jsx'
 import Footer from '../components/Footer.jsx'
 import { getNoteById } from '../api/noteApi.js'
+import { queryKeys } from '../api/queryClient.js'
+import { API_BASE_URL } from '../config/env.js'
 
-function formatDbNoteDetail(doc, id) {
+function resolveAssetUrl(url) {
+  if (!url || typeof url !== 'string') return null
+  if (
+    url.startsWith('http://') ||
+    url.startsWith('https://') ||
+    url.startsWith('blob:') ||
+    url.startsWith('data:')
+  ) {
+    return url
+  }
+  const base = (API_BASE_URL || 'http://localhost:5000').replace(/\/$/, '')
+  return `${base}${url.startsWith('/') ? url : `/${url}`}`
+}
+
+function formatDbNoteDetail(doc, id, extra = {}) {
   if (!doc) return null
   const tutor = doc.tutorId || {}
   const priceNum = typeof doc.price === 'number' ? doc.price : 0
+  const isFree = doc.isFree !== undefined ? doc.isFree : (priceNum === 0)
+  const hasAccess = extra.hasAccess !== undefined ? extra.hasAccess : (doc.hasAccess !== undefined ? doc.hasAccess : isFree)
   const ratingObj = typeof tutor.rating === 'object' && tutor.rating !== null ? tutor.rating : {}
   const ratingKnowledge = typeof ratingObj.knowledge === 'number' ? ratingObj.knowledge : 5.0
   const ratingCount = typeof ratingObj.count === 'number' ? ratingObj.count : 1
+  const coverUrl = resolveAssetUrl(doc.coverImageUrl || doc.coverImage)
+  const fileUrl = hasAccess ? (resolveAssetUrl(doc.fileUrl) || doc.fileUrl) : null
+
+  // Build real preview slides list prioritizing real preview pages and actual document over cover image
+  const rawPreviewImages = Array.isArray(doc.previewImages) ? doc.previewImages : []
+  const slides = []
+
+  // 1. Add all real uploaded preview pages first
+  rawPreviewImages.forEach((imgUrl, idx) => {
+    const resolvedImg = resolveAssetUrl(imgUrl)
+    if (resolvedImg) {
+      slides.push({
+        id: slides.length + 1,
+        title: `${doc.title || 'Note'} — Preview Page ${idx + 1}`,
+        url: resolvedImg,
+        isPdf: false,
+        isPreview: true,
+        pageNumber: idx + 1,
+      })
+    }
+  })
+
+  // 2. If no separate preview images, use the real primary document file ONLY IF user has access
+  if (slides.length === 0 && fileUrl && hasAccess) {
+    const isPdf = /\.(pdf)$/i.test(doc.fileUrl) || doc.fileUrl?.includes('pdf') || doc.contentType?.toLowerCase()?.includes('pdf')
+    slides.push({
+      id: 1,
+      title: `${doc.title || 'Note'} — ${isPdf ? 'PDF Document Preview' : 'Document Page 1'}`,
+      url: fileUrl,
+      isPdf: Boolean(isPdf),
+      isPreview: true,
+      pageNumber: 1,
+    })
+  }
+
+  // 3. Fallback to cover image if not purchased or if no preview images exist
+  if (slides.length === 0 && coverUrl) {
+    slides.push({
+      id: 1,
+      title: `${doc.title || 'Note'} — ${!hasAccess ? 'Sample Cover Preview' : 'Document Cover'}`,
+      url: coverUrl,
+      isPdf: false,
+      isCover: true,
+    })
+  }
+
+  // 4. Fallback if completely empty
+  if (slides.length === 0) {
+    slides.push({
+      id: 1,
+      title: `${doc.title || 'Study Note'} Document Overview`,
+      url: '',
+      isPdf: false,
+      isCover: true,
+    })
+  }
 
   return {
     id: doc._id || doc.id || id,
@@ -34,75 +108,46 @@ function formatDbNoteDetail(doc, id) {
     tutorUniversity: tutor.university || 'Ethiopian University',
     tutorRating: ratingKnowledge.toFixed(1),
     tutorReviewsCount: ratingCount,
-    tutorAvatar: tutor.profilePicUrl || null,
+    tutorAvatar: resolveAssetUrl(tutor.profilePicUrl) || null,
     price: priceNum,
     priceEtb: priceNum,
+    isFree,
+    hasAccess,
+    isPurchased: Boolean(extra.isPurchased || doc.isPurchased),
+    purchaseStatus: extra.purchaseStatus || null,
     format: doc.fileUrl?.endsWith('.pdf') ? 'Digital PDF' : 'Study Notes',
-    length: `${doc.previewPages || 4} Preview Pages`,
+    length: `${slides.length} Preview ${slides.length === 1 ? 'Page' : 'Pages'}`,
     sales: `${doc.purchaseCount || 0} Downloads`,
-    previewPagesCount: doc.previewPages || 4,
-    previewSlides: [
-      {
-        id: 1,
-        title: `${doc.title || 'Note'} - High-Yield Overview`,
-        url: doc.coverImage || 'https://images.unsplash.com/photo-1516116216624-53e697fedbea?w=800&q=80',
-      },
-      {
-        id: 2,
-        title: `Key Formulas & Concepts - ${doc.course || 'Lecture'}`,
-        url: 'https://images.unsplash.com/photo-1606326608606-aa0b62935f2b?w=800&q=80',
-      },
-      {
-        id: 3,
-        title: 'Worked Practice Problems & Exam Solutions',
-        url: 'https://images.unsplash.com/photo-1555099962-4199c345e5dd?w=800&q=80',
-      },
-    ],
-    description: doc.description || `Comprehensive study notes and reference material for ${doc.course || 'this course'}. Includes worked examples, summaries, and exam prep tips.`,
+    previewPagesCount: slides.length,
+    previewSlides: slides,
+    description: doc.description || `Comprehensive study notes and reference material for ${doc.course || 'this course'}.`,
     whatsInside: [
-      `High-yield exam summaries & lecture notes for ${doc.course || 'this subject'}`,
-      'Verified peer-reviewed material',
-      'Instant digital download & offline access',
+      `High-yield study notes for ${doc.course || 'this course'}`,
+      'Verified peer-reviewed academic material',
+      isFree ? '100% Free instant download' : 'Instant digital download after unlock',
     ],
-    fileUrl: doc.fileUrl,
+    fileUrl,
   }
 }
 
 export default function NoteDetailScreen({ user, onNavigate, onLogout }) {
   const { id } = useParams()
   const noteId = id || 'note_123'
-  const [note, setNote] = useState(null)
-  const [isLoading, setIsLoading] = useState(true)
 
-  useEffect(() => {
-    let isMounted = true
-
-    async function fetchNote() {
-      if (!noteId) {
-        if (isMounted) setIsLoading(false)
-        return
-      }
-      try {
-        const res = await getNoteById(noteId)
-        if (isMounted && (res?.note || res?.data)) {
-          const doc = res.note || res.data
-          setNote(formatDbNoteDetail(doc, noteId))
-        } else if (isMounted) {
-          setNote(null)
-        }
-      } catch {
-        if (isMounted) setNote(null)
-      } finally {
-        if (isMounted) setIsLoading(false)
-      }
-    }
-
-    fetchNote()
-
-    return () => {
-      isMounted = false
-    }
-  }, [noteId])
+  const { data: note, isLoading } = useQuery({
+    queryKey: queryKeys.note(noteId),
+    queryFn: async () => {
+      const res = await getNoteById(noteId)
+      if (!res?.note && !res?.data) return null
+      const doc = res.note || res.data
+      return formatDbNoteDetail(doc, noteId, {
+        hasAccess: res.hasAccess,
+        isPurchased: res.isPurchased,
+        purchaseStatus: res.purchaseStatus,
+      })
+    },
+    enabled: Boolean(noteId),
+  })
 
   const handleMakePayment = () => {
     if (!note?.id) return
