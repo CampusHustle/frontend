@@ -58,7 +58,7 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
     },
   ]
 
-  it('renders the My Notes section below peer ratings with uploaded notes count and cards', () => {
+  it('renders the My Notes section below peer ratings with uploaded notes count and cards', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
     render(
       <QueryClientProvider client={qc}>
@@ -70,10 +70,12 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
 
     // Heading exists
     expect(screen.getByRole('heading', { name: /My Notes/i })).toBeInTheDocument()
+
+    // Wait for notes to load
+    expect(await screen.findByText('Operating Systems System Calls Guide')).toBeInTheDocument()
     expect(screen.getByText('2')).toBeInTheDocument()
 
     // Note titles and details
-    expect(screen.getByText('Operating Systems System Calls Guide')).toBeInTheDocument()
     expect(screen.getByText('CS 310')).toBeInTheDocument()
     expect(screen.getByText('180 ETB')).toBeInTheDocument()
 
@@ -86,7 +88,7 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
     expect(screen.getByRole('button', { name: 'Delete Operating Systems System Calls Guide' })).toBeInTheDocument()
   })
 
-  it('shows empty state when no notes have been uploaded', () => {
+  it('shows empty state when no notes have been uploaded', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
     render(
       <QueryClientProvider client={qc}>
@@ -96,7 +98,7 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
       </QueryClientProvider>
     )
 
-    expect(screen.getByText(/No notes uploaded yet/i)).toBeInTheDocument()
+    expect(await screen.findByText(/No notes uploaded yet/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Upload Your First Note/i })).toBeInTheDocument()
   })
 
@@ -113,7 +115,7 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
       </QueryClientProvider>
     )
 
-    const editBtn = screen.getByRole('button', { name: 'Edit Operating Systems System Calls Guide' })
+    const editBtn = await screen.findByRole('button', { name: 'Edit Operating Systems System Calls Guide' })
     await user.click(editBtn)
 
     expect(onNavigate).toHaveBeenCalledWith('post-listing', {
@@ -136,8 +138,9 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
     // Delete modal initially closed
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
 
-    // Click delete on first note
-    await user.click(screen.getByRole('button', { name: 'Delete Operating Systems System Calls Guide' }))
+    // Wait for notes to load, then click delete on first note
+    const deleteBtn = await screen.findByRole('button', { name: 'Delete Operating Systems System Calls Guide' })
+    await user.click(deleteBtn)
 
     // Confirmation dialog opens
     const dialog = screen.getByRole('alertdialog')
@@ -166,8 +169,9 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
       </QueryClientProvider>
     )
 
-    // Click delete on first note
-    await user.click(screen.getByRole('button', { name: 'Delete Operating Systems System Calls Guide' }))
+    // Wait for notes to load, then click delete on first note
+    const deleteBtn = await screen.findByRole('button', { name: 'Delete Operating Systems System Calls Guide' })
+    await user.click(deleteBtn)
 
     const dialog = screen.getByRole('alertdialog')
     // Click confirm delete
@@ -201,8 +205,10 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
       </QueryClientProvider>
     )
 
+    // Wait for notes to load
+    await screen.findByText('Operating Systems System Calls Guide')
+
     const searchInput = screen.getByLabelText(/Search my notes/i)
-    expect(screen.getByText('Operating Systems System Calls Guide')).toBeInTheDocument()
     expect(screen.getByText('Calculus III Quick Formula Cheat Sheet')).toBeInTheDocument()
 
     // Filter for "Calculus"
@@ -213,10 +219,10 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
     // Filter with no match
     await user.clear(searchInput)
     await user.type(searchInput, 'NonExistentSubject')
-    expect(screen.getByText(/No notes found matching "NonExistentSubject"/i)).toBeInTheDocument()
+    expect(await screen.findByText(/No notes found matching "NonExistentSubject"/i)).toBeInTheDocument()
   })
 
-  it('only displays notes authored by the current user and ignores other users notes', () => {
+  it('only displays notes authored by the current user and ignores other users notes', async () => {
     const mixedNotes = [
       {
         id: 201,
@@ -244,8 +250,8 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
       </QueryClientProvider>
     )
 
-    // User's own note is displayed
-    expect(screen.getByText('Daniel Personal Study Notes')).toBeInTheDocument()
+    // Wait for notes to load
+    expect(await screen.findByText('Daniel Personal Study Notes')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Edit Daniel Personal Study Notes' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Delete Daniel Personal Study Notes' })).toBeInTheDocument()
 

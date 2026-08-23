@@ -405,7 +405,12 @@ export default function FindTutorScreen({ user, onLogout, onNavigate }) {
             })}
           </div>
 
-          {filtered.length === 0 ? (
+          {isLoading && filtered.length === 0 ? (
+            <div className="bg-surface-lowest rounded-xl border border-surface-variant p-12 text-center shadow-sm">
+              <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+              <p className="text-sm font-medium text-on-surface-variant">Finding tutors…</p>
+            </div>
+          ) : filtered.length === 0 ? (
             <div className="bg-surface-lowest rounded-xl border border-dashed border-surface-variant p-12 text-center shadow-sm">
               <h3 className="font-display text-lg font-bold text-primary">No tutors found</h3>
               <p className="text-sm text-on-surface-variant mt-1">
