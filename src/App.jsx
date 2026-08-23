@@ -21,6 +21,7 @@ import TermsScreen from './screens/TermsScreen.jsx'
 import PrivacyScreen from './screens/PrivacyScreen.jsx'
 import NoteDetailPage from './pages/NoteDetailPage.jsx'
 import NotePaymentPage from './pages/NotePaymentPage.jsx'
+import PaymentReviewPage from './pages/PaymentReviewPage.jsx'
 import LogoutWarningModal from './components/LogoutWarningModal.jsx'
 import FloatingAiAssistant from './components/FloatingAiAssistant.jsx'
 import { AdminLayout } from './admin/components/AdminLayout.jsx'
@@ -268,6 +269,17 @@ export function AppRoutes() {
           path="/notes/:id/payment"
           element={
             <NotePaymentPage
+              user={currentUser}
+              onNavigate={handleNavigate}
+              onLogout={handleLogout}
+            />
+          }
+        />
+
+        <Route
+          path="/purchases/:id/review"
+          element={
+            <PaymentReviewPage
               user={currentUser}
               onNavigate={handleNavigate}
               onLogout={handleLogout}

@@ -84,6 +84,15 @@ export async function updatePurchaseStatus(purchaseId, status) {
 }
 
 /**
+ * Retrieve a single purchase by ID (for tutor/admin review).
+ * @param {string} purchaseId
+ * @returns {Promise<{ success: boolean, purchase?: Object }>}
+ */
+export async function getPurchaseById(purchaseId) {
+  return apiClient.get(API_ENDPOINTS.NOTES.PURCHASE_BY_ID(purchaseId))
+}
+
+/**
  * Retrieves the current user's purchased notes
  * @param {{ status?: string }} [params]
  * @returns {Promise<{ success: boolean, count: number, purchases?: Array }>}

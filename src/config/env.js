@@ -65,6 +65,7 @@ export const API_ENDPOINTS = Object.freeze({
     MY_PURCHASES: '/api/notes/purchases/me',
     INCOMING_PURCHASES: '/api/notes/purchases/incoming',
     PURCHASE_STATUS: (purchaseId) => `/api/notes/purchases/${purchaseId}/status`,
+    PURCHASE_BY_ID: (purchaseId) => `/api/notes/purchases/${purchaseId}`,
   },
 
   // ── Tutor Availability ───────────────────────────────────────────────────
