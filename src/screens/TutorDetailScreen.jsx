@@ -14,10 +14,13 @@ import {
   IconCode,
   IconFileText,
   IconMessageCircle,
+  IconStar,
   IconStarFilled,
 } from '@tabler/icons-react'
 import { getTutorById } from '../api/tutorApi.js'
 import { createBooking, getTutorAvailability } from '../api/bookingApi.js'
+import { getUserReviews } from '../api/reviewApi.js'
+import { useIsOnline } from '../hooks/usePresence.js'
 import Footer from '../components/Footer.jsx'
 import AppNavbar from '../components/AppNavbar.jsx'
 
@@ -74,6 +77,101 @@ function buildSlots(tutorId) {
     slots[0][0].booked = false
   }
   return slots
+}
+
+function Stars({ value }) {
+  const rounded = Math.round(value)
+  return (
+    <span className="flex gap-0.5" aria-label={`${value.toFixed(1)} out of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((s) => {
+        const Icon = s <= rounded ? IconStarFilled : IconStar
+        return <Icon key={s} size={14} className={s <= rounded ? 'text-amber-400' : 'text-outline/50'} />
+      })}
+    </span>
+  )
+}
+
+function TutorReviewsSection({ tutorId }) {
+  const { data: reviews = [], isLoading } = useQuery({
+    queryKey: ['reviews', 'tutor', tutorId],
+    queryFn: async () => {
+      const res = await getUserReviews(tutorId, { limit: 10 })
+      return res?.reviews || []
+    },
+    enabled: Boolean(tutorId),
+  })
+
+  const average =
+    reviews.length > 0
+      ? reviews.reduce(
+          (sum, r) =>
+            sum +
+            ((r.rating?.knowledge ?? 0) + (r.rating?.communication ?? 0) + (r.rating?.punctuality ?? 0)) / 3,
+          0,
+        ) / reviews.length
+      : 0
+
+  if (isLoading) {
+    return (
+      <div className="rounded-xl border border-surface-variant bg-surface p-6 shadow-level-1">
+        <div className="mb-4 h-5 w-40 animate-pulse rounded bg-surface-high" />
+        <div className="space-y-3">{[1, 2].map((i) => (
+          <div key={i} className="h-16 animate-pulse rounded-lg bg-surface-high" />
+        ))}</div>
+      </div>
+    )
+  }
+
+  return (
+    <section className="rounded-xl border border-surface-variant bg-surface p-6 shadow-level-1">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="font-display text-xl font-bold text-primary">Student Reviews</h2>
+        {reviews.length > 0 && (
+          <div className="flex items-center gap-1.5">
+            <Stars value={average} />
+            <span className="text-sm font-semibold text-primary">{average.toFixed(1)}</span>
+            <span className="text-xs text-on-surface-variant">({reviews.length})</span>
+          </div>
+        )}
+      </div>
+
+      {reviews.length === 0 ? (
+        <p className="text-sm text-on-surface-variant">No reviews yet — be the first to rate a session.</p>
+      ) : (
+        <ul className="flex flex-col gap-4">
+          {reviews.map((review) => {
+            const key = review._id || review.id
+            const reviewer = review.reviewerId || {}
+            const avg =
+              ((review.rating?.knowledge ?? 0) + (review.rating?.communication ?? 0) + (review.rating?.punctuality ?? 0)) / 3
+            return (
+              <li key={key} className="rounded-xl border border-surface-variant bg-surface-lowest p-4">
+                <div className="flex items-center gap-2.5">
+                  {reviewer.profilePicUrl ? (
+                    <img src={reviewer.profilePicUrl} alt="" className="size-9 shrink-0 rounded-full object-cover" />
+                  ) : (
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-container/40 text-xs font-black text-primary">
+                      {initialsOf(reviewer.name)}
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-on-surface">{reviewer.name || 'Student'}</p>
+                    <Stars value={avg} />
+                  </div>
+                  <time className="shrink-0 self-start text-[11px] text-outline">
+                    {new Date(review.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                  </time>
+                </div>
+                {review.comment && (
+                  <p className="mt-2.5 text-sm leading-relaxed text-on-surface-variant">“{review.comment}”</p>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
 }
 
 function RatingBreakdown({ rating = {} }) {
@@ -408,6 +506,7 @@ export default function TutorDetailScreen({ user, onLogout, onNavigate, availabl
   const [bookingStatus, setBookingStatus] = useState(initialBookingStatus)
   const [slots, setSlots] = useState(() => buildSlots(id ?? 'unknown'))
   const loadingSlots = false
+  const isTutorOnline = useIsOnline(id)
 
   const { data: tutor } = useQuery({
     queryKey: ['tutor', id],
@@ -541,6 +640,16 @@ export default function TutorDetailScreen({ user, onLogout, onNavigate, availabl
                       title="Verified Student"
                       aria-label="Verified Student"
                     />
+                    {isTutorOnline ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
+                        <span className="size-1.5 rounded-full bg-emerald-500" />
+                        Online
+                      </span>
+                    ) : tutor.lastSeen ? (
+                      <span className="text-[11px] font-normal text-outline">
+                        Last seen {new Date(tutor.lastSeen).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                      </span>
+                    ) : null}
                   </h1>
                   <p className="mt-1 text-base text-on-surface-variant">
                     {tutor.department} · {tutor.university}
@@ -576,6 +685,8 @@ export default function TutorDetailScreen({ user, onLogout, onNavigate, availabl
 
           <RatingBreakdown rating={tutor.rating} />
         </section>
+
+        <TutorReviewsSection tutorId={id} />
 
         {/* Availability + Booking */}
         <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useParams } from 'react-router-dom'
+import { useIsOnline } from '../hooks/usePresence.js'
 import {
   IconSend,
   IconAddressBook,
@@ -53,6 +54,37 @@ function mapMessage(m, myId) {
   return card
     ? { ...base, type: 'contact', contact: card }
     : { ...base, text: m.content }
+}
+
+function OnlinePeerAvatar({ peer, size = 'md', showOnline = false }) {
+  const isOnline = useIsOnline(peer?._id || peer?.id)
+  return <PeerAvatar peer={peer} size={size} showOnline={showOnline} isOnline={isOnline} />
+}
+
+function PeerStatusLine({ peer }) {
+  const isOnline = useIsOnline(peer?._id || peer?.id)
+  if (isOnline) {
+    return (
+      <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
+        <span className="size-1.5 rounded-full bg-emerald-500" />
+        Online
+      </span>
+    )
+  }
+  return (
+    <span className="mt-1 text-[11px] text-outline">
+      {formatLastSeen(peer?.lastSeen)}
+    </span>
+  )
+}
+
+function formatLastSeen(dateStr) {
+  if (!dateStr) return 'Offline'
+  const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000)
+  if (diff < 60) return 'Last seen just now'
+  if (diff < 3600) return `Last seen ${Math.floor(diff / 60)}m ago`
+  if (diff < 86400) return `Last seen ${Math.floor(diff / 3600)}h ago`
+  return `Last seen ${new Date(dateStr).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
 }
 
 function PeerAvatar({ peer, size = 'md', showOnline = false, isOnline = true }) {
@@ -385,11 +417,12 @@ function PeerInfoDrawer({ peer, isOpen, onClose, onNavigate }) {
       </div>
 
       <div className="flex flex-col items-center text-center my-6 shrink-0">
-        <PeerAvatar peer={peer} size="xl" showOnline isOnline />
+        <OnlinePeerAvatar peer={peer} size="xl" showOnline />
         <h4 className="font-display font-bold text-base text-on-surface mt-3 flex items-center gap-1">
           <span>{peer.name}</span>
           <IconUserCheck size={16} className="text-primary" />
         </h4>
+        <PeerStatusLine peer={peer} />
         <p className="text-xs text-on-surface-variant mt-0.5">{peer.department}</p>
         <p className="text-[11px] text-outline">{peer.university}</p>
 
@@ -693,7 +726,7 @@ export default function ChatScreen({ user, onLogout, onNavigate }) {
                           : 'group-hover:opacity-80'
                       }`}
                     >
-                      <PeerAvatar peer={c.peer} size="sm" showOnline isOnline />
+                      <OnlinePeerAvatar peer={c.peer} size="sm" showOnline />
                     </div>
                     <span className="text-[10px] font-medium text-on-surface-variant truncate max-w-[52px]">
                       {c.peer?.name?.split(' ')[0]}
@@ -737,7 +770,7 @@ export default function ChatScreen({ user, onLogout, onNavigate }) {
                         : 'hover:bg-surface-low/70'
                     }`}
                   >
-                    <PeerAvatar peer={conv.peer} size="md" showOnline isOnline />
+                    <OnlinePeerAvatar peer={conv.peer} size="md" showOnline />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-semibold text-xs text-on-surface truncate">
@@ -792,7 +825,7 @@ export default function ChatScreen({ user, onLogout, onNavigate }) {
                     <IconArrowLeft size={17} />
                   </button>
 
-                  <PeerAvatar peer={activePeer} size="md" showOnline isOnline />
+                  <OnlinePeerAvatar peer={activePeer} size="md" showOnline />
 
                   <div className="min-w-0">
                     <h2 className="font-display text-sm font-bold text-on-surface flex items-center gap-1 truncate">

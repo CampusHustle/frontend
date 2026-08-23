@@ -117,3 +117,10 @@ export async function switchUserRole(newRole) {
   }
   return data
 }
+
+/**
+ * Changes the logged-in user's password.
+ */
+export async function changePassword({ currentPassword, newPassword }) {
+  return apiClient.post(API_ENDPOINTS.AUTH.CHANGE_PASSWORD, { currentPassword, newPassword })
+}

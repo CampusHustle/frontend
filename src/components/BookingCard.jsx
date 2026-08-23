@@ -1,4 +1,4 @@
-import { IconShare2, IconMessageCircle, IconX } from '@tabler/icons-react'
+import { IconShare2, IconMessageCircle, IconStar, IconX } from '@tabler/icons-react'
 import BookingStatusBadge from './BookingStatusBadge.jsx'
 
 function initialsOf(name) {
@@ -44,6 +44,7 @@ function Avatar({ name, profilePicUrl }) {
  *   onChat      — () => void  (open chat)
  *   onCancel    — (id) => void (cancel booking; only shown for pending/confirmed)
  *   onShareContact — (id) => void (only shown when confirmed)
+ *   onRate      — (id) => void (open rating modal; only shown when completed)
  */
 export default function BookingCard({
   booking,
@@ -52,6 +53,7 @@ export default function BookingCard({
   onShareContact,
   onAccept,
   onDecline,
+  onRate,
 }) {
   const { id, title, tutorName, tutorProfilePicUrl, status, scheduledDate } =
     booking
@@ -60,6 +62,7 @@ export default function BookingCard({
   const canShare = status === 'confirmed'
   const canChat = status === 'pending' || status === 'confirmed'
   const isPending = status === 'pending'
+  const isCompleted = status === 'completed'
 
   return (
     <article
@@ -105,6 +108,17 @@ export default function BookingCard({
                 className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3.5 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400 backdrop-blur-sm transition-colors hover:bg-rose-500/20 cursor-pointer"
               >
                 Decline
+              </button>
+            )}
+
+            {isCompleted && onRate && (
+              <button
+                type="button"
+                onClick={() => onRate(id)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3.5 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 backdrop-blur-sm transition-colors hover:bg-amber-500/20 cursor-pointer"
+              >
+                <IconStar size={14} aria-hidden="true" />
+                Rate Session
               </button>
             )}
 

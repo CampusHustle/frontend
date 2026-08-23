@@ -9,6 +9,7 @@ import {
 } from '@tabler/icons-react'
 import AppNavbar from '../components/AppNavbar.jsx'
 import Footer from '../components/Footer.jsx'
+import RateTutorModal from '../components/RateTutorModal.jsx'
 import { getUserBookings, updateBookingStatus } from '../api/bookingApi.js'
 
 function initialsOf(name) {
@@ -61,9 +62,10 @@ const TABS = [
   { key: 'declined', label: 'Declined' },
 ]
 
-function RequestCard({ req, onRespond, onChat, loadingId }) {
+function RequestCard({ req, onRespond, onComplete, onChat, onRate, loadingId }) {
   const isPending = req.status === 'pending'
   const isConfirmed = req.status === 'confirmed'
+  const isCompleted = req.status === 'completed'
   const isLoading = loadingId === req.id
 
   return (
@@ -115,13 +117,34 @@ function RequestCard({ req, onRespond, onChat, loadingId }) {
         {/* Right: Action Buttons */}
         <div className="flex flex-col gap-2 shrink-0 sm:items-end">
           {isConfirmed && (
+            <>
+              <button
+                type="button"
+                onClick={() => onChat(req)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-emerald-500 cursor-pointer"
+              >
+                <IconMessageCircle size={14} aria-hidden="true" />
+                Chat with Student
+              </button>
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={() => onComplete(req.id)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-4 py-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/20 disabled:opacity-50 cursor-pointer"
+              >
+                <IconCheck size={14} aria-hidden="true" />
+                Mark Complete
+              </button>
+            </>
+          )}
+
+          {isCompleted && onRate && (
             <button
               type="button"
-              onClick={() => onChat(req)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-emerald-500 cursor-pointer"
+              onClick={() => onRate(req)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3.5 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 backdrop-blur-sm transition-colors hover:bg-amber-500/20 cursor-pointer"
             >
-              <IconMessageCircle size={14} aria-hidden="true" />
-              Chat with Student
+              Rate Student
             </button>
           )}
 
@@ -160,6 +183,7 @@ export default function TutorBookingRequestScreen({ user, onLogout, onNavigate }
   const [activeTab, setActiveTab] = useState('all')
   const [actionLoading, setActionLoading] = useState(null)
   const [toast, setToast] = useState(null)
+  const [rateBooking, setRateBooking] = useState(null)
   const queryClient = useQueryClient()
 
   const isTutor = user?.role === 'tutor' || user?.isTutor === true
@@ -207,6 +231,24 @@ export default function TutorBookingRequestScreen({ user, onLogout, onNavigate }
       showToast(response === 'accept' ? 'Request accepted — student will be notified.' : 'Request declined.')
     } catch (err) {
       showToast(`Error: ${err?.message || 'Failed to process request'}`)
+    } finally {
+      setActionLoading(null)
+    }
+  }
+
+  async function handleComplete(id) {
+    setActionLoading(id)
+    try {
+      const res = await updateBookingStatus(id, 'completed')
+      const updatedData = res?.data || res?.booking || res
+      queryClient.setQueryData(
+        ['bookings', 'tutor-requests', user?._id || user?.id],
+        (prev = []) => prev.map((r) => (r.id === id ? { ...r, ...updatedData, status: 'completed' } : r))
+      )
+      queryClient.invalidateQueries({ queryKey: ['bookings', user?._id || user?.id] })
+      showToast('Booking marked as completed — student can now leave a review.')
+    } catch (err) {
+      showToast(`Error: ${err?.message || 'Failed to complete booking'}`)
     } finally {
       setActionLoading(null)
     }
@@ -355,7 +397,9 @@ export default function TutorBookingRequestScreen({ user, onLogout, onNavigate }
                 key={req.id}
                 req={req}
                 onRespond={handleRespond}
+                onComplete={handleComplete}
                 onChat={handleChat}
+                onRate={(r) => setRateBooking(r)}
                 loadingId={actionLoading}
               />
             ))}
@@ -363,6 +407,16 @@ export default function TutorBookingRequestScreen({ user, onLogout, onNavigate }
       </main>
 
       <Footer onNavigate={onNavigate} user={user} />
+
+      {rateBooking && (
+        <RateTutorModal
+          isOpen
+          booking={{ id: rateBooking.id }}
+          tutorName={rateBooking.studentName || 'Student'}
+          onClose={() => setRateBooking(null)}
+          onSubmitted={() => { setRateBooking(null); showToast('Review submitted.') }}
+        />
+      )}
 
       {toast && (
         <div

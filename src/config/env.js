@@ -38,6 +38,7 @@ export const API_ENDPOINTS = Object.freeze({
     LOGOUT: '/api/auth/logout',
     VERIFY_EMAIL: '/api/auth/verify-email',
     RESEND_VERIFICATION: '/api/auth/resend-verification',
+    CHANGE_PASSWORD: '/api/auth/change-password',
   },
 
   // ── Users & Tutors ────────────────────────────────────────────────────────
@@ -104,11 +105,15 @@ export const API_ENDPOINTS = Object.freeze({
   REVIEWS: {
     CREATE: '/api/reviews',
     BY_USER: (userId) => `/api/reviews/user/${userId}`,
+    BOOKING: (bookingId) => `/api/reviews/booking/${bookingId}`,
   },
 
   // ── Felat (ፈላጥ) AI Study Assistant ───────────────────────────────────────
   AI: {
     ASK: '/api/ai/ask',
+    CONVERSATIONS: '/api/ai/conversations',
+    CONVERSATION_MESSAGES: (conversationId) => `/api/ai/conversations/${conversationId}/messages`,
+    CONVERSATION: (conversationId) => `/api/ai/conversations/${conversationId}`,
   },
 })
 
