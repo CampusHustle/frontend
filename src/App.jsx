@@ -15,6 +15,7 @@ import PostListingScreen from './screens/PostListingScreen.jsx'
 import BookingScreen from './screens/BookingScreen.jsx'
 import ChatScreen from './screens/ChatScreen.jsx'
 import TutorBookingRequestScreen from './screens/TutorBookingRequestScreen.jsx'
+import TutorDashboardScreen from './screens/TutorDashboardScreen.jsx'
 import AiChatScreen from './screens/AiChatScreen.jsx'
 import TermsScreen from './screens/TermsScreen.jsx'
 import PrivacyScreen from './screens/PrivacyScreen.jsx'
@@ -327,6 +328,17 @@ export function AppRoutes() {
           path="/chat/:id"
           element={
             <ChatScreen
+              user={currentUser}
+              onLogout={handleLogout}
+              onNavigate={handleNavigate}
+            />
+          }
+        />
+
+        <Route
+          path="/tutor-dashboard"
+          element={
+            <TutorDashboardScreen
               user={currentUser}
               onLogout={handleLogout}
               onNavigate={handleNavigate}
