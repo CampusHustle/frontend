@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import FindTutorPage from '../pages/FindTutorPage.jsx'
 
 const testTutors = [
@@ -59,7 +60,8 @@ vi.mock('../api/tutorApi.js', () => ({
 const setup = (onNavigate) => {
   const user = userEvent.setup()
   const onLogout = vi.fn()
-  render(<FindTutorPage user={testTutors[0]} onLogout={onLogout} onNavigate={onNavigate} />)
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+  render(<QueryClientProvider client={qc}><FindTutorPage user={testTutors[0]} onLogout={onLogout} onNavigate={onNavigate} /></QueryClientProvider>)
   return { user, onLogout, onNavigate }
 }
 

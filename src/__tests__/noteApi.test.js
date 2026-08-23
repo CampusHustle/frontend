@@ -94,8 +94,10 @@ describe('noteApi', () => {
 
   it('initiates note purchase with purchaseNote', async () => {
     let capturedUrl = ''
-    globalThis.fetch = vi.fn().mockImplementation((url) => {
+    let capturedBody
+    globalThis.fetch = vi.fn().mockImplementation((url, options) => {
       capturedUrl = url
+      capturedBody = options.body
       return Promise.resolve({
         ok: true,
         status: 201,
@@ -104,8 +106,13 @@ describe('noteApi', () => {
       })
     })
 
-    const result = await purchaseNote('n-999')
+    const result = await purchaseNote('n-999', {
+      transactionRef: 'TLBR-123456',
+      paymentMethod: 'telebirr',
+      payerName: 'Test User',
+    })
     expect(capturedUrl).toContain('/api/notes/n-999/purchase')
+    expect(capturedBody).toBeInstanceOf(FormData)
     expect(result.success).toBe(true)
   })
 

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import MarketplaceScreen from '../screens/MarketplaceScreen.jsx'
 import * as noteApi from '../api/noteApi.js'
 
@@ -30,10 +31,13 @@ const mockDbNotes = [
 const setup = (onNavigate) => {
   const user = userEvent.setup()
   const onLogout = vi.fn()
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
   render(
-    <MemoryRouter>
-      <MarketplaceScreen user={null} onLogout={onLogout} onNavigate={onNavigate} />
-    </MemoryRouter>
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <MarketplaceScreen user={null} onLogout={onLogout} onNavigate={onNavigate} />
+      </MemoryRouter>
+    </QueryClientProvider>
   )
   return { user, onNavigate }
 }

@@ -2,17 +2,21 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import ProfilePage from '../pages/ProfilePage.jsx'
 
 vi.mock('../api/noteApi.js', () => ({
   deleteNote: vi.fn(() => Promise.resolve({ success: true, message: 'Note deleted' })),
   getMyUploadedNotes: vi.fn(() => Promise.resolve({ success: true, notes: [] })),
+  getMyPurchases: vi.fn(() => Promise.resolve({ success: true, purchases: [] })),
+  getIncomingPurchases: vi.fn(() => Promise.resolve({ success: true, count: 0, data: [] })),
 }))
 
 vi.mock('../api/bookingApi.js', () => ({
   getMyAvailability: vi.fn(() => Promise.resolve({ success: true, data: [] })),
   createAvailabilitySlot: vi.fn(() => Promise.resolve({ success: true })),
   deleteAvailabilitySlot: vi.fn(() => Promise.resolve({ success: true })),
+  getMyPaymentVerifications: vi.fn(() => Promise.resolve({ success: true, data: [] })),
 }))
 
 describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
@@ -55,10 +59,13 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
   ]
 
   it('renders the My Notes section below peer ratings with uploaded notes count and cards', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
     render(
-      <MemoryRouter>
-        <ProfilePage user={initialUser} userNotes={sampleNotes} />
-      </MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <ProfilePage user={initialUser} userNotes={sampleNotes} />
+        </MemoryRouter>
+      </QueryClientProvider>
     )
 
     // Heading exists
@@ -80,10 +87,13 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
   })
 
   it('shows empty state when no notes have been uploaded', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
     render(
-      <MemoryRouter>
-        <ProfilePage user={initialUser} userNotes={[]} />
-      </MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <ProfilePage user={initialUser} userNotes={[]} />
+        </MemoryRouter>
+      </QueryClientProvider>
     )
 
     expect(screen.getByText(/No notes uploaded yet/i)).toBeInTheDocument()
@@ -94,10 +104,13 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
     const user = userEvent.setup()
     const onNavigate = vi.fn()
 
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
     render(
-      <MemoryRouter>
-        <ProfilePage user={initialUser} userNotes={sampleNotes} onNavigate={onNavigate} />
-      </MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <ProfilePage user={initialUser} userNotes={sampleNotes} onNavigate={onNavigate} />
+        </MemoryRouter>
+      </QueryClientProvider>
     )
 
     const editBtn = screen.getByRole('button', { name: 'Edit Operating Systems System Calls Guide' })
@@ -111,10 +124,13 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
   it('opens confirmation modal on clicking Delete button and cancels smoothly', async () => {
     const user = userEvent.setup()
 
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
     render(
-      <MemoryRouter>
-        <ProfilePage user={initialUser} userNotes={sampleNotes} />
-      </MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <ProfilePage user={initialUser} userNotes={sampleNotes} />
+        </MemoryRouter>
+      </QueryClientProvider>
     )
 
     // Delete modal initially closed
@@ -141,10 +157,13 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
     const user = userEvent.setup()
     const onDeleteNote = vi.fn()
 
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
     render(
-      <MemoryRouter>
-        <ProfilePage user={initialUser} userNotes={sampleNotes} onDeleteNote={onDeleteNote} />
-      </MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <ProfilePage user={initialUser} userNotes={sampleNotes} onDeleteNote={onDeleteNote} />
+        </MemoryRouter>
+      </QueryClientProvider>
     )
 
     // Click delete on first note
@@ -173,10 +192,13 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
   it('filters uploaded notes in real-time when typing in search bar', async () => {
     const user = userEvent.setup()
 
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
     render(
-      <MemoryRouter>
-        <ProfilePage user={initialUser} userNotes={sampleNotes} />
-      </MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <ProfilePage user={initialUser} userNotes={sampleNotes} />
+        </MemoryRouter>
+      </QueryClientProvider>
     )
 
     const searchInput = screen.getByLabelText(/Search my notes/i)
@@ -213,10 +235,13 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
       },
     ]
 
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
     render(
-      <MemoryRouter>
-        <ProfilePage user={initialUser} userNotes={mixedNotes} />
-      </MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <ProfilePage user={initialUser} userNotes={mixedNotes} />
+        </MemoryRouter>
+      </QueryClientProvider>
     )
 
     // User's own note is displayed
@@ -230,10 +255,13 @@ describe('ProfileScreen My Notes Section (View, Edit, Delete)', () => {
 
   it('renders My Notes section positionally directly below the Availability section', () => {
     const tutorUser = { ...initialUser, role: 'tutor' }
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
     render(
-      <MemoryRouter>
-        <ProfilePage user={tutorUser} userNotes={sampleNotes} />
-      </MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <ProfilePage user={tutorUser} userNotes={sampleNotes} />
+        </MemoryRouter>
+      </QueryClientProvider>
     )
 
     const availabilityRegion = screen.getByRole('region', { name: /Tutor Availability Management/i })

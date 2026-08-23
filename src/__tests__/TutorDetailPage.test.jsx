@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import TutorDetailPage from '../pages/TutorDetailPage.jsx'
 
 const testTutor = {
@@ -37,15 +38,18 @@ vi.mock('../api/bookingApi.js', () => ({
 const setup = (id = testTutor.id, onNavigate = vi.fn()) => {
   const user = userEvent.setup()
   const onLogout = vi.fn()
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
   render(
-    <MemoryRouter initialEntries={[`/tutor/${id}`]}>
-      <Routes>
-        <Route
-          path="/tutor/:id"
-          element={<TutorDetailPage user={testTutor} onLogout={onLogout} onNavigate={onNavigate} />}
-        />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[`/tutor/${id}`]}>
+        <Routes>
+          <Route
+            path="/tutor/:id"
+            element={<TutorDetailPage user={testTutor} onLogout={onLogout} onNavigate={onNavigate} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
   return { user, onNavigate, onLogout }
 }
@@ -136,24 +140,31 @@ describe('TutorDetailPage', () => {
     const onLogout = vi.fn()
     const onNavigate = vi.fn()
 
-    // 1. Pending Status
-    const { unmount: unmountPending } = render(
-      <MemoryRouter initialEntries={[`/tutor/${testTutor.id}`]}>
-        <Routes>
-          <Route
-            path="/tutor/:id"
-            element={
-              <TutorDetailPage
-                user={testTutor}
-                onLogout={onLogout}
-                onNavigate={onNavigate}
-                initialBookingStatus="pending"
+    const renderStatus = (status) => {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+      return render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={[`/tutor/${testTutor.id}`]}>
+            <Routes>
+              <Route
+                path="/tutor/:id"
+                element={
+                  <TutorDetailPage
+                    user={testTutor}
+                    onLogout={onLogout}
+                    onNavigate={onNavigate}
+                    initialBookingStatus={status}
+                  />
+                }
               />
-            }
-          />
-        </Routes>
-      </MemoryRouter>,
-    )
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+    }
+
+    // 1. Pending Status
+    const { unmount: unmountPending } = renderStatus('pending')
     await waitFor(() => {
       expect(screen.getByTestId('booking-status-pending')).toBeInTheDocument()
       expect(screen.getByText(/Status: Pending Tutor Confirmation/i)).toBeInTheDocument()
@@ -161,23 +172,7 @@ describe('TutorDetailPage', () => {
     unmountPending()
 
     // 2. Confirmed Status
-    const { unmount: unmountConfirmed } = render(
-      <MemoryRouter initialEntries={[`/tutor/${testTutor.id}`]}>
-        <Routes>
-          <Route
-            path="/tutor/:id"
-            element={
-              <TutorDetailPage
-                user={testTutor}
-                onLogout={onLogout}
-                onNavigate={onNavigate}
-                initialBookingStatus="confirmed"
-              />
-            }
-          />
-        </Routes>
-      </MemoryRouter>,
-    )
+    const { unmount: unmountConfirmed } = renderStatus('confirmed')
     await waitFor(() => {
       expect(screen.getByTestId('booking-status-confirmed')).toBeInTheDocument()
       expect(screen.getByText(/Status: Booking Confirmed \(Chat Unlocked\)/i)).toBeInTheDocument()
@@ -186,23 +181,7 @@ describe('TutorDetailPage', () => {
     unmountConfirmed()
 
     // 3. Completed Status
-    const { unmount: unmountCompleted } = render(
-      <MemoryRouter initialEntries={[`/tutor/${testTutor.id}`]}>
-        <Routes>
-          <Route
-            path="/tutor/:id"
-            element={
-              <TutorDetailPage
-                user={testTutor}
-                onLogout={onLogout}
-                onNavigate={onNavigate}
-                initialBookingStatus="completed"
-              />
-            }
-          />
-        </Routes>
-      </MemoryRouter>,
-    )
+    const { unmount: unmountCompleted } = renderStatus('completed')
     await waitFor(() => {
       expect(screen.getByTestId('booking-status-completed')).toBeInTheDocument()
       expect(screen.getByText(/Status: Session Completed/i)).toBeInTheDocument()
@@ -210,23 +189,7 @@ describe('TutorDetailPage', () => {
     unmountCompleted()
 
     // 4. Cancelled / Declined Status with Re-booking
-    const { unmount: unmountCancelled } = render(
-      <MemoryRouter initialEntries={[`/tutor/${testTutor.id}`]}>
-        <Routes>
-          <Route
-            path="/tutor/:id"
-            element={
-              <TutorDetailPage
-                user={testTutor}
-                onLogout={onLogout}
-                onNavigate={onNavigate}
-                initialBookingStatus="declined"
-              />
-            }
-          />
-        </Routes>
-      </MemoryRouter>,
-    )
+    const { unmount: unmountCancelled } = renderStatus('declined')
     await waitFor(() => {
       expect(screen.getByTestId('booking-status-cancelled')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Request New Slot' })).toBeInTheDocument()
