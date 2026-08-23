@@ -26,6 +26,7 @@ export default function AuthNotesMarketplace({ notes = [], visibleCount = 6, onL
               price={note.price}
               title={note.title}
               course={note.course}
+              description={note.description}
               authorName={note.authorName}
               authorAvatar={note.authorAvatar}
               coverImage={note.coverImage}
