@@ -14,6 +14,7 @@ import { applyTheme } from '../utils/theme.js'
 import {
   getNotifications,
   getUnreadNotificationCount,
+  markNotificationAsRead,
   markAllNotificationsAsRead,
 } from '../api/notificationApi.js'
 import { Menu, X } from 'lucide-react'
@@ -22,6 +23,21 @@ import { getSharedSocket } from '../services/socket.js'
 
 function getInitial(name) {
   return (name || 'Student').trim().charAt(0).toUpperCase() || 'S'
+}
+
+function isNotificationRead(notification) {
+  return notification?.read ?? notification?.isRead ?? false
+}
+
+function formatNotificationTime(value) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+
+  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000))
+  if (seconds < 60) return 'Just now'
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} minutes ago`
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} hours ago`
+  return `${Math.floor(seconds / 86400)} days ago`
 }
 
 function Avatar({ user, className = 'size-9' }) {
@@ -63,6 +79,8 @@ export default function AppNavbar({
   const [unreadMessageCount, setUnreadMessageCount] = useState(0)
   const [notifications, setNotifications] = useState([])
   const [showNotifications, setShowNotifications] = useState(false)
+  const [notificationsLoading, setNotificationsLoading] = useState(false)
+  const [notificationsError, setNotificationsError] = useState('')
   const searchInputRef = useRef(null)
   const notifRef = useRef(null)
 
@@ -100,8 +118,18 @@ export default function AppNavbar({
           })
           .catch(() => {})
       }
-      const handleNotificationNew = () => {
-        setUnreadCount((prev) => prev + 1)
+      const handleNotificationNew = (notification) => {
+        const incoming = notification?.notification || notification
+        if (!incoming?._id && !incoming?.id) return
+
+        setNotifications((prev) => {
+          const notificationId = incoming._id || incoming.id
+          if (prev.some((item) => (item._id || item.id) === notificationId)) return prev
+          return [incoming, ...prev]
+        })
+        if (!isNotificationRead(incoming)) {
+          setUnreadCount((prev) => prev + 1)
+        }
       }
 
       socket.on('message:notify', handleMessageNotify)
@@ -133,37 +161,55 @@ export default function AppNavbar({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [showNotifications])
 
+  const loadNotifications = async () => {
+    setNotificationsLoading(true)
+    setNotificationsError('')
+    try {
+      const res = await getNotifications({ limit: 5 })
+      if (res?.notifications) {
+        setNotifications(res.notifications)
+      }
+    } catch {
+      setNotificationsError('Could not load notifications. Please try again.')
+    } finally {
+      setNotificationsLoading(false)
+    }
+  }
+
   const handleToggleNotifications = async () => {
     const next = !showNotifications
     setShowNotifications(next)
     if (next) {
-      try {
-        const res = await getNotifications({ limit: 5 })
-        if (res?.notifications) {
-          setNotifications(res.notifications)
-        }
-      } catch {
-        // Fallback demo notifications
-        setNotifications([
-          {
-            _id: 'n-1',
-            title: 'Welcome to CampusHustle',
-            message: 'Your account is ready! Explore tutors or list your notes.',
-            createdAt: new Date().toISOString(),
-            isRead: true,
-          },
-        ])
-      }
+      await loadNotifications()
     }
   }
 
   const handleMarkAllRead = async () => {
     try {
-      await markAllNotificationsAsRead().catch(() => {})
+      await markAllNotificationsAsRead()
       setUnreadCount(0)
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true, isRead: true })))
     } catch {
-      setUnreadCount(0)
+      setNotificationsError('Could not mark all notifications as read. Please try again.')
+    }
+  }
+
+  const handleMarkNotificationRead = async (notification) => {
+    const notificationId = notification?._id || notification?.id
+    if (!notificationId || isNotificationRead(notification)) return
+
+    try {
+      await markNotificationAsRead(notificationId)
+      setNotifications((prev) =>
+        prev.map((item) =>
+          (item._id || item.id) === notificationId
+            ? { ...item, read: true, isRead: true }
+            : item,
+        ),
+      )
+      setUnreadCount((prev) => Math.max(0, prev - 1))
+    } catch {
+      setNotificationsError('Could not mark this notification as read. Please try again.')
     }
   }
 
@@ -390,23 +436,54 @@ export default function AppNavbar({
                   )}
                 </div>
 
-                <div className="mt-3 space-y-2.5 max-h-64 overflow-y-auto pr-1">
-                  {notifications.length === 0 ? (
+                <div className="mt-3 max-h-72 overflow-y-auto pr-1">
+                  {notificationsLoading ? (
+                    <p role="status" className="py-6 text-center text-xs text-on-surface-variant">
+                      Loading notifications…
+                    </p>
+                  ) : notificationsError ? (
+                    <div role="alert" className="py-5 text-center text-xs text-error">
+                      <p>{notificationsError}</p>
+                      <button
+                        type="button"
+                        onClick={loadNotifications}
+                        className="mt-2 font-semibold text-primary hover:underline"
+                      >
+                        Try again
+                      </button>
+                    </div>
+                  ) : notifications.length === 0 ? (
                     <p className="py-6 text-center text-xs text-on-surface-variant">
                       No notifications right now.
                     </p>
                   ) : (
-                    notifications.map((n) => (
-                      <div
+                    <div className="space-y-2.5">
+                      {notifications.map((n) => {
+                        const read = isNotificationRead(n)
+                        return (
+                      <button
+                        type="button"
                         key={n._id || n.id}
-                        className={`rounded-lg p-2.5 text-xs transition-colors ${
-                          n.isRead ? 'bg-surface-low text-on-surface-variant' : 'bg-primary-container/20 border border-primary/20 text-on-surface'
+                        onClick={() => handleMarkNotificationRead(n)}
+                        className={`w-full rounded-lg p-2.5 text-left text-xs transition-colors ${
+                          read ? 'bg-surface-low text-on-surface-variant' : 'border border-primary/20 bg-primary-container/20 text-on-surface hover:bg-primary-container/30'
                         }`}
                       >
+                        <div className="flex items-start gap-2">
+                          <span
+                            aria-label={read ? 'Read' : 'Unread'}
+                            className={`mt-1.5 size-2 shrink-0 rounded-full ${read ? 'bg-outline-variant' : 'bg-primary'}`}
+                          />
+                          <div className="min-w-0 flex-1">
                         <p className="font-semibold text-primary">{n.title}</p>
                         <p className="mt-0.5 leading-relaxed">{n.message}</p>
-                      </div>
-                    ))
+                            <p className="mt-1 text-[10px] text-on-surface-variant">{formatNotificationTime(n.createdAt)}</p>
+                          </div>
+                        </div>
+                      </button>
+                        )
+                      })}
+                    </div>
                   )}
                 </div>
               </div>
