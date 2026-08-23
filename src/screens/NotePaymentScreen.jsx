@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import {
   IconArrowLeft,
@@ -17,6 +17,14 @@ import {
 import AppNavbar from '../components/AppNavbar.jsx'
 import Footer from '../components/Footer.jsx'
 import { purchaseNote, getNoteById } from '../api/noteApi.js'
+import { getAccessToken } from '../utils/session.js'
+
+const BANK_LABELS = {
+  CBE: 'Commercial Bank of Ethiopia',
+  BOA: 'Bank of Abyssinia',
+  Telebirr: 'Telebirr',
+  Mpesa: 'M-Pesa',
+}
 
 const PAYMENT_ACCOUNTS = [
   {
@@ -66,6 +74,20 @@ export default function NotePaymentScreen({ user, onNavigate, onLogout, initialS
     pagesCount: 5,
   })
 
+  const [selectedMethod, setSelectedMethod] = useState('telebirr')
+  const [copiedAccount, setCopiedAccount] = useState(null)
+  const [transactionRef, setTransactionRef] = useState('')
+  const [payerName, setPayerName] = useState(user?.name || '')
+  const [payerPhone, setPayerPhone] = useState('')
+  const [receiptFile, setReceiptFile] = useState(null)
+  const [receiptPreview, setReceiptPreview] = useState(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isSubmitted, setIsSubmitted] = useState(initialSubmitted)
+  const [submittedRef, setSubmittedRef] = useState('')
+  const [ticketId, setTicketId] = useState(null)
+  const [formError, setFormError] = useState('')
+  const [tutorAccount, setTutorAccount] = useState(null)
+
   useEffect(() => {
     if (!id) return
     let isMounted = true
@@ -87,6 +109,26 @@ export default function NotePaymentScreen({ user, onNavigate, onLogout, initialS
             priceUsd: Math.round(priceNum / 10),
             pagesCount: doc.previewPages || 5,
           })
+          // Already unlocked (free note / verified purchase / own note) — nothing to pay
+          if (res.hasAccess) {
+            onNavigate ? onNavigate('marketplace') : window.history.back()
+            return
+          }
+          // A confirmation is already under review — show the pending state
+          if (res.purchaseStatus === 'pending' || res.purchaseStatus === 'completed') {
+            setIsSubmitted(true)
+          }
+          // Seller payout details — shown to the buyer as the transfer destination
+          const tAcc = doc.tutorId?.payoutAccount
+          if (tAcc?.bankName && tAcc.accountNumber) {
+            setTutorAccount({
+              bankName: tAcc.bankName,
+              accountNumber: tAcc.accountNumber,
+              accountName: tAcc.accountName || tutor.name || 'Note Seller',
+              phone: doc.tutorId?.phone || '',
+            })
+            setSelectedMethod(tAcc.bankName.toLowerCase())
+          }
         }
       })
       .catch(() => {})
@@ -95,16 +137,22 @@ export default function NotePaymentScreen({ user, onNavigate, onLogout, initialS
     }
   }, [id])
 
-  const [selectedMethod, setSelectedMethod] = useState('telebirr')
-  const [copiedAccount, setCopiedAccount] = useState(null)
-  const [transactionRef, setTransactionRef] = useState('')
-  const [payerName, setPayerName] = useState(user?.name || '')
-  const [payerPhone, setPayerPhone] = useState('')
-  const [receiptFile, setReceiptFile] = useState(null)
-  const [receiptPreview, setReceiptPreview] = useState(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isSubmitted, setIsSubmitted] = useState(initialSubmitted)
-  const [formError, setFormError] = useState('')
+  // When the seller has payout details on file, they are the transfer destination;
+  // otherwise fall back to the platform placeholder accounts.
+  const paymentAccounts = useMemo(() => {
+    if (!tutorAccount) return PAYMENT_ACCOUNTS
+    const isMobile = tutorAccount.bankName === 'Telebirr' || tutorAccount.bankName === 'Mpesa'
+    return [{
+      id: tutorAccount.bankName.toLowerCase(),
+      name: BANK_LABELS[tutorAccount.bankName] || tutorAccount.bankName,
+      brandBadge: isMobile ? 'Mobile Money' : 'Bank Transfer',
+      accountName: tutorAccount.accountName,
+      accountNumber: tutorAccount.accountNumber,
+      type: isMobile ? `${tutorAccount.bankName} Transfer` : `${BANK_LABELS[tutorAccount.bankName] || tutorAccount.bankName} Transfer`,
+      icon: isMobile ? IconDeviceMobile : IconBuildingBank,
+      instruction: `Send the exact ETB amount to ${tutorAccount.accountNumber}${tutorAccount.phone ? ` (or ${tutorAccount.phone})` : ''}, then upload your payment confirmation screenshot or receipt.`,
+    }]
+  }, [tutorAccount])
 
   const handleCopy = (accountNumber) => {
     if (navigator.clipboard) {
@@ -146,33 +194,52 @@ export default function NotePaymentScreen({ user, onNavigate, onLogout, initialS
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    setFormError('')
 
-    if (!receiptFile && !receiptPreview) {
+    if (!user && !getAccessToken()) {
+      setFormError('Please log in with your university email before submitting a payment confirmation.')
+      return
+    }
+    if (!receiptFile) {
       setFormError('Please upload a screenshot or photo of your payment receipt.')
       return
     }
-
-    if (!transactionRef.trim()) {
-      setFormError('Please enter the Transaction Reference ID or SMS confirmation code.')
+    const trimmedRef = transactionRef.trim()
+    if (trimmedRef.length < 4) {
+      setFormError('Please enter the Transaction Reference ID or SMS confirmation code (at least 4 characters).')
       return
     }
 
     setIsSubmitting(true)
-    setFormError('')
-
     try {
-      if (note?.id) {
-        await purchaseNote(note.id).catch(() => {})
+      const res = await purchaseNote(note.id, {
+        transactionRef: trimmedRef,
+        paymentMethod: selectedMethod,
+        payerName: payerName.trim(),
+        payerPhone: payerPhone.trim(),
+        receipt: receiptFile,
+      })
+      setTicketId(res?.purchase?._id || null)
+      setSubmittedRef(trimmedRef)
+      setIsSubmitted(true)
+    } catch (err) {
+      if (err?.code === 'NOTE_ALREADY_PURCHASED') {
+        // Already pending or owned — treat as submitted / unlocked respectively
+        setIsSubmitted(true)
+        setSubmittedRef(trimmedRef)
+        if (typeof window !== 'undefined' && err.message) {
+          setFormError('')
+        }
+      } else {
+        setFormError(err?.message || 'Could not submit your confirmation. Please try again.')
       }
-    } catch {
-      // Optimistic completion
     } finally {
       setIsSubmitting(false)
-      setIsSubmitted(true)
     }
   }
 
-  const activeAccount = PAYMENT_ACCOUNTS.find((a) => a.id === selectedMethod) || PAYMENT_ACCOUNTS[0]
+  const activeAccount = paymentAccounts.find((a) => a.id === selectedMethod) || paymentAccounts[0]
+  const shortTicket = ticketId ? `#${String(ticketId).slice(-6).toUpperCase()}` : '#CH-PENDING'
 
   return (
     <div className="flex min-h-screen flex-col bg-surface text-on-surface font-body antialiased mesh-bg">
@@ -211,13 +278,13 @@ export default function NotePaymentScreen({ user, onNavigate, onLogout, initialS
             <div className="space-y-2">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-secondary-container/40 bg-secondary-container/15 px-3.5 py-1 text-xs font-bold text-amber-600 dark:text-amber-300">
                 <IconCircleCheckFilled size={14} />
-                <span>Verification Ticket #CH-892415</span>
+                <span>Verification Ticket {shortTicket}</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold font-display text-primary tracking-tight">
                 Payment Verification in Progress
               </h1>
               <p className="text-xs sm:text-sm text-on-surface-variant max-w-md mx-auto leading-relaxed">
-                We received your payment receipt for <strong className="text-on-surface">{note.title}</strong>. Our peer moderation team is verifying the transaction code.
+                We received your payment receipt for <strong className="text-on-surface">{note.title}</strong>. The note&apos;s tutor will verify the transaction code.
               </p>
             </div>
 
@@ -233,7 +300,7 @@ export default function NotePaymentScreen({ user, onNavigate, onLogout, initialS
               </div>
               <div className="flex justify-between border-b border-surface-variant pb-2.5">
                 <span className="text-outline">Transaction Ref:</span>
-                <span className="font-mono font-bold text-on-surface">{transactionRef || 'TLBR-98234710'}</span>
+                <span className="font-mono font-bold text-on-surface">{submittedRef || transactionRef || '—'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-outline">Estimated Verification:</span>
@@ -274,7 +341,7 @@ export default function NotePaymentScreen({ user, onNavigate, onLogout, initialS
                 <div className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary-container text-xs font-bold text-on-secondary-container">1</div>
                 <div>
                   <p className="text-xs font-bold text-primary font-display">Select Account</p>
-                  <p className="text-[11px] text-on-surface-variant">Telebirr, CBE, BOA</p>
+                  <p className="text-[11px] text-on-surface-variant">{tutorAccount ? (BANK_LABELS[tutorAccount.bankName] || tutorAccount.bankName) : 'Telebirr, CBE, BOA'}</p>
                 </div>
               </div>
 
@@ -374,6 +441,11 @@ export default function NotePaymentScreen({ user, onNavigate, onLogout, initialS
                       <p className="text-xs text-on-surface-variant mt-1">
                         Holder: <strong className="text-on-surface">{activeAccount.accountName}</strong>
                       </p>
+                      {tutorAccount?.phone && (
+                        <p className="text-[11px] text-outline mt-0.5">
+                          Seller phone: {tutorAccount.phone}
+                        </p>
+                      )}
                     </div>
 
                     <button
