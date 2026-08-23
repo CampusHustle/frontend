@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import NoteDetailPage from '../pages/NoteDetailPage.jsx'
 import NotePaymentPage from '../pages/NotePaymentPage.jsx'
 
@@ -42,7 +43,8 @@ describe('NoteDetailPage & NotePaymentPage', () => {
   it('renders the Stitch-designed note details, syllabus content, and buy button', async () => {
     const onNavigate = vi.fn()
     const user = userEvent.setup()
-    render(<NoteDetailPage user={null} onNavigate={onNavigate} onLogout={vi.fn()} />)
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+    render(<QueryClientProvider client={qc}><NoteDetailPage user={null} onNavigate={onNavigate} onLogout={vi.fn()} /></QueryClientProvider>)
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /Reaction Mechanisms Masterclass/i })).toBeInTheDocument()
@@ -62,7 +64,8 @@ describe('NoteDetailPage & NotePaymentPage', () => {
 
   it('renders payment accounts and handles copy account action in NotePaymentPage', async () => {
     const user = userEvent.setup()
-    render(<NotePaymentPage user={{ name: 'Daniel Gidey' }} onNavigate={vi.fn()} onLogout={vi.fn()} />)
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+    render(<QueryClientProvider client={qc}><NotePaymentPage user={{ name: 'Daniel Gidey' }} onNavigate={vi.fn()} onLogout={vi.fn()} /></QueryClientProvider>)
 
     expect(screen.getByRole('heading', { name: 'Complete Your Payment' })).toBeInTheDocument()
     expect(screen.getByText('Telebirr')).toBeInTheDocument()
@@ -78,7 +81,8 @@ describe('NoteDetailPage & NotePaymentPage', () => {
 
   it('submits payment receipt proof and transitions to under-review verification state', async () => {
     const user = userEvent.setup()
-    render(<NotePaymentPage user={{ name: 'Daniel Gidey' }} onNavigate={vi.fn()} onLogout={vi.fn()} />)
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+    render(<QueryClientProvider client={qc}><NotePaymentPage user={{ name: 'Daniel Gidey' }} onNavigate={vi.fn()} onLogout={vi.fn()} /></QueryClientProvider>)
 
     const txnInput = screen.getByPlaceholderText(/e\.g\. TLBR-98726514/i)
     await user.type(txnInput, 'TLBR-99887766')

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import PostListingPage from '../pages/PostListingPage.jsx'
 
 vi.mock('../api/noteApi.js', () => ({
@@ -12,7 +13,8 @@ vi.mock('../api/noteApi.js', () => ({
 const setup = (onNavigate = vi.fn()) => {
   const user = userEvent.setup()
   const onLogout = vi.fn()
-  render(<MemoryRouter><PostListingPage user={null} onLogout={onLogout} onNavigate={onNavigate} /></MemoryRouter>)
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+  render(<QueryClientProvider client={qc}><MemoryRouter><PostListingPage user={null} onLogout={onLogout} onNavigate={onNavigate} /></MemoryRouter></QueryClientProvider>)
   return { user, onNavigate, onLogout }
 }
 
@@ -148,14 +150,17 @@ describe('PostListingPage', () => {
       description: 'Paxos, Raft, and Vector Clocks.',
     }
 
+    const qc2 = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
     render(
-      <MemoryRouter>
-        <PostListingPage
-          user={null}
-          initialNote={initialNote}
-          onUpdateNote={onUpdateNote}
-        />
-      </MemoryRouter>
+      <QueryClientProvider client={qc2}>
+        <MemoryRouter>
+          <PostListingPage
+            user={null}
+            initialNote={initialNote}
+            onUpdateNote={onUpdateNote}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
     )
 
     expect(screen.getByRole('heading', { name: 'Edit Tutorial' })).toBeInTheDocument()

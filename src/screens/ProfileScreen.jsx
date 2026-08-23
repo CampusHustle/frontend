@@ -453,7 +453,8 @@ export default function ProfileScreen({
 
   // Server list minus any notes the user just deleted, with real covers resolved from the DB docs
   const notes = useMemo(() => {
-    const base = (fetchedNotes ?? userNotes).map((n) => ({
+    const source = fetchedNotes != null && fetchedNotes.length > 0 ? fetchedNotes : userNotes
+    const base = source.map((n) => ({
       ...n,
       coverImage: resolveAssetUrl(
         n.coverImageUrl ||

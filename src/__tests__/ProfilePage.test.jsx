@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import ProfilePage from '../pages/ProfilePage.jsx'
 import * as authApi from '../api/authApi.js'
 
@@ -13,7 +14,20 @@ vi.mock('../api/authApi.js', async () => {
   }
 })
 
-const renderWithRouter = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>)
+vi.mock('../api/noteApi.js', () => ({
+  getMyUploadedNotes: vi.fn(() => Promise.resolve({ success: true, notes: [] })),
+  getIncomingPurchases: vi.fn(() => Promise.resolve({ success: true, count: 0, data: [] })),
+}))
+
+const renderWithRouter = (ui) => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+  return render(<QueryClientProvider client={qc}><MemoryRouter>{ui}</MemoryRouter></QueryClientProvider>)
+}
+
+const renderWithoutRouter = (ui) => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>)
+}
 
 describe('ProfilePage and Edit Profile feature', () => {
   const initialUser = {
@@ -30,6 +44,12 @@ describe('ProfilePage and Edit Profile feature', () => {
     skillsLearning: ['Python'],
     rating: { knowledge: 4.8, communication: 4.9, punctuality: 5.0, count: 12 },
     verified: true,
+    phone: '+251911223344',
+    payoutAccount: {
+      bankName: 'Commercial Bank of Ethiopia',
+      accountNumber: '1000123456789',
+      accountName: 'Daniel Gidey',
+    },
   }
 
   beforeEach(() => {
@@ -48,7 +68,7 @@ describe('ProfilePage and Edit Profile feature', () => {
   })
 
   it('renders current role banner and AvailabilityManager for tutors', () => {
-    render(<ProfilePage user={initialUser} />)
+    renderWithoutRouter(<ProfilePage user={initialUser} />)
 
     expect(screen.getByRole('heading', { name: 'Tutor Mode' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Switch to Student Mode' })).toBeInTheDocument()
@@ -62,7 +82,7 @@ describe('ProfilePage and Edit Profile feature', () => {
       user: { ...initialUser, role: 'student' },
     })
 
-    render(<ProfilePage user={initialUser} onUpdateProfile={onUpdateProfile} />)
+    renderWithoutRouter(<ProfilePage user={initialUser} onUpdateProfile={onUpdateProfile} />)
 
     await user.click(screen.getByRole('button', { name: 'Switch to Student Mode' }))
 
@@ -84,7 +104,7 @@ describe('ProfilePage and Edit Profile feature', () => {
       ],
     })
 
-    render(<ProfilePage user={initialUser} />)
+    renderWithoutRouter(<ProfilePage user={initialUser} />)
 
     await user.click(screen.getByRole('button', { name: 'Switch to Student Mode' }))
 

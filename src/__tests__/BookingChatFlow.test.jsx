@@ -2,9 +2,20 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import BookingScreen from '../screens/BookingScreen.jsx'
 import ChatPage from '../pages/ChatPage.jsx'
 import * as bookingApi from '../api/bookingApi.js'
+
+function wrapper({ children }) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+  return <QueryClientProvider client={qc}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>
+}
+
+function chatWrapper({ children }) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+  return <QueryClientProvider client={qc}><MemoryRouter initialEntries={['/chat/peer-id']}>{children}</MemoryRouter></QueryClientProvider>
+}
 
 vi.mock('../api/bookingApi.js', () => ({
   getUserBookings: vi.fn(),
@@ -108,7 +119,7 @@ describe('Booking → accept → chat → contact-share flow', () => {
 
   it('confirms a pending booking', async () => {
     const user = userEvent.setup()
-    render(<MemoryRouter><BookingScreen onNavigate={vi.fn()} /></MemoryRouter>)
+    render(<BookingScreen onNavigate={vi.fn()} />, { wrapper })
 
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
 
@@ -130,7 +141,7 @@ describe('Booking → accept → chat → contact-share flow', () => {
   it('navigates to real chat screen after clicking Message on a confirmed booking', async () => {
     const user = userEvent.setup()
     const onNavigate = vi.fn()
-    render(<MemoryRouter><BookingScreen onNavigate={onNavigate} /></MemoryRouter>)
+    render(<BookingScreen onNavigate={onNavigate} />, { wrapper })
 
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
 
@@ -145,7 +156,7 @@ describe('Booking → accept → chat → contact-share flow', () => {
 
   it('clicking Share Contact opens consent modal without sharing yet', async () => {
     const user = userEvent.setup()
-    render(<MemoryRouter><BookingScreen onNavigate={vi.fn()} /></MemoryRouter>)
+    render(<BookingScreen onNavigate={vi.fn()} />, { wrapper })
 
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
 
@@ -160,7 +171,7 @@ describe('Booking → accept → chat → contact-share flow', () => {
 
   it('cancelling consent closes the modal and shares nothing', async () => {
     const user = userEvent.setup()
-    render(<MemoryRouter><BookingScreen onNavigate={vi.fn()} /></MemoryRouter>)
+    render(<BookingScreen onNavigate={vi.fn()} />, { wrapper })
 
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
 
@@ -177,7 +188,7 @@ describe('Booking → accept → chat → contact-share flow', () => {
 
   it('confirming consent closes modal and shows a success toast', async () => {
     const user = userEvent.setup()
-    render(<MemoryRouter><BookingScreen onNavigate={vi.fn()} /></MemoryRouter>)
+    render(<BookingScreen onNavigate={vi.fn()} />, { wrapper })
 
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
 
@@ -200,11 +211,10 @@ describe('ChatPage — live messaging & contact sharing', () => {
 
   it('renders the chat thread with seed messages', async () => {
     render(
-      <MemoryRouter initialEntries={['/chat/peer-id']}>
-        <Routes>
-          <Route path="/chat/:id" element={<ChatPage user={{ id: 'my-user-id', name: 'My Name', email: 'my.user@mit.edu.et' }} />} />
-        </Routes>
-      </MemoryRouter>,
+      <Routes>
+        <Route path="/chat/:id" element={<ChatPage user={{ id: 'my-user-id', name: 'My Name', email: 'my.user@mit.edu.et' }} />} />
+      </Routes>,
+      { wrapper: chatWrapper }
     )
 
     await waitFor(() => expect(screen.getByText('Hello there!')).toBeInTheDocument())
@@ -213,11 +223,10 @@ describe('ChatPage — live messaging & contact sharing', () => {
   it('sends a message and it appears in the thread', async () => {
     const user = userEvent.setup()
     render(
-      <MemoryRouter initialEntries={['/chat/peer-id']}>
-        <Routes>
-          <Route path="/chat/:id" element={<ChatPage user={{ id: 'my-user-id', name: 'My Name', email: 'my.user@mit.edu.et' }} />} />
-        </Routes>
-      </MemoryRouter>,
+      <Routes>
+        <Route path="/chat/:id" element={<ChatPage user={{ id: 'my-user-id', name: 'My Name', email: 'my.user@mit.edu.et' }} />} />
+      </Routes>,
+      { wrapper: chatWrapper }
     )
 
     await waitFor(() => expect(screen.getByText('Hello there!')).toBeInTheDocument())
@@ -232,11 +241,10 @@ describe('ChatPage — live messaging & contact sharing', () => {
   it('share contact info button opens consent modal', async () => {
     const user = userEvent.setup()
     render(
-      <MemoryRouter initialEntries={['/chat/peer-id']}>
-        <Routes>
-          <Route path="/chat/:id" element={<ChatPage user={{ id: 'my-user-id', name: 'My Name', email: 'my.user@mit.edu.et' }} />} />
-        </Routes>
-      </MemoryRouter>,
+      <Routes>
+        <Route path="/chat/:id" element={<ChatPage user={{ id: 'my-user-id', name: 'My Name', email: 'my.user@mit.edu.et' }} />} />
+      </Routes>,
+      { wrapper: chatWrapper }
     )
 
     await waitFor(() => expect(screen.getByText('Hello there!')).toBeInTheDocument())
@@ -248,11 +256,10 @@ describe('ChatPage — live messaging & contact sharing', () => {
   it('confirming consent adds a contact card to the thread', async () => {
     const user = userEvent.setup()
     render(
-      <MemoryRouter initialEntries={['/chat/peer-id']}>
-        <Routes>
-          <Route path="/chat/:id" element={<ChatPage user={{ id: 'my-user-id', name: 'My Name', email: 'my.user@mit.edu.et' }} />} />
-        </Routes>
-      </MemoryRouter>,
+      <Routes>
+        <Route path="/chat/:id" element={<ChatPage user={{ id: 'my-user-id', name: 'My Name', email: 'my.user@mit.edu.et' }} />} />
+      </Routes>,
+      { wrapper: chatWrapper }
     )
 
     await waitFor(() => expect(screen.getByText('Hello there!')).toBeInTheDocument())
@@ -269,11 +276,10 @@ describe('ChatPage — live messaging & contact sharing', () => {
   it('cancelling consent does not add a contact card', async () => {
     const user = userEvent.setup()
     render(
-      <MemoryRouter initialEntries={['/chat/peer-id']}>
-        <Routes>
-          <Route path="/chat/:id" element={<ChatPage user={{ id: 'my-user-id', name: 'My Name', email: 'my.user@mit.edu.et' }} />} />
-        </Routes>
-      </MemoryRouter>,
+      <Routes>
+        <Route path="/chat/:id" element={<ChatPage user={{ id: 'my-user-id', name: 'My Name', email: 'my.user@mit.edu.et' }} />} />
+      </Routes>,
+      { wrapper: chatWrapper }
     )
 
     await waitFor(() => expect(screen.getByText('Hello there!')).toBeInTheDocument())
