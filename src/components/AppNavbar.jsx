@@ -9,12 +9,18 @@ import {
   IconSparkles,
   IconSun,
   IconX,
+  IconCalendarEvent,
+  IconCheck,
+  IconReceipt,
+  IconStar,
+  IconArrowRight,
 } from '@tabler/icons-react'
 import { applyTheme } from '../utils/theme.js'
 import {
   getNotifications,
   getUnreadNotificationCount,
   markAllNotificationsAsRead,
+  markNotificationAsRead,
 } from '../api/notificationApi.js'
 import { Menu, X } from 'lucide-react'
 import { getUnreadMessageCount } from '../api/chatApi.js'
@@ -22,6 +28,35 @@ import { getSharedSocket } from '../services/socket.js'
 
 function getInitial(name) {
   return (name || 'Student').trim().charAt(0).toUpperCase() || 'S'
+}
+
+function timeAgo(dateStr) {
+  if (!dateStr) return ''
+  const now = Date.now()
+  const then = new Date(dateStr).getTime()
+  const diff = Math.floor((now - then) / 1000)
+  if (diff < 60) return 'Just now'
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
+  if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`
+  return new Date(dateStr).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
+const NOTIFICATION_META = {
+  booking_request: { icon: IconCalendarEvent, color: 'text-blue-500 bg-blue-500/10', nav: 'bookings', extractNav: (d) => d?.bookingId ? `/bookings` : 'bookings' },
+  booking_accepted: { icon: IconCheck, color: 'text-emerald-500 bg-emerald-500/10', nav: 'bookings', extractNav: (d) => d?.bookingId ? `/bookings` : 'bookings' },
+  booking_declined: { icon: IconX, color: 'text-red-500 bg-red-500/10', nav: 'bookings', extractNav: (d) => d?.bookingId ? `/bookings` : 'bookings' },
+  booking_cancelled: { icon: IconX, color: 'text-red-500 bg-red-500/10', nav: 'bookings', extractNav: (d) => d?.bookingId ? `/bookings` : 'bookings' },
+  booking_completed: { icon: IconCheck, color: 'text-emerald-500 bg-emerald-500/10', nav: 'bookings', extractNav: (d) => d?.bookingId ? `/bookings` : 'bookings' },
+  note_purchase: { icon: IconReceipt, color: 'text-amber-500 bg-amber-500/10', nav: 'tutor-dashboard', extractNav: (d) => d?.noteId ? `/notes/${d.noteId}` : 'tutor-dashboard' },
+  payment_approved: { icon: IconCheck, color: 'text-emerald-500 bg-emerald-500/10', nav: 'marketplace', extractNav: (d) => d?.noteId ? `/notes/${d.noteId}` : 'marketplace' },
+  payment_rejected: { icon: IconX, color: 'text-red-500 bg-red-500/10', nav: 'marketplace', extractNav: (d) => d?.noteId ? `/notes/${d.noteId}` : 'marketplace' },
+  new_message: { icon: IconMessageCircle, color: 'text-violet-500 bg-violet-500/10', nav: 'chat', extractNav: (d) => d?.conversationId ? `/chat/${d.conversationId}` : 'chat' },
+  rating_received: { icon: IconStar, color: 'text-amber-500 bg-amber-500/10', nav: 'profile', extractNav: () => 'profile' },
+}
+
+function getNotifMeta(type) {
+  return NOTIFICATION_META[type] || { icon: IconBell, color: 'text-on-surface-variant bg-surface-high', nav: 'home' }
 }
 
 function Avatar({ user, className = 'size-9' }) {
@@ -100,8 +135,14 @@ export default function AppNavbar({
           })
           .catch(() => {})
       }
-      const handleNotificationNew = () => {
+      const handleNotificationNew = (notif) => {
         setUnreadCount((prev) => prev + 1)
+        if (notif && notif._id) {
+          setNotifications((prev) => {
+            if (prev.some((n) => n._id === notif._id)) return prev
+            return [notif, ...prev].slice(0, 20)
+          })
+        }
       }
 
       socket.on('message:notify', handleMessageNotify)
@@ -161,10 +202,27 @@ export default function AppNavbar({
     try {
       await markAllNotificationsAsRead().catch(() => {})
       setUnreadCount(0)
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true, isRead: true })))
     } catch {
       setUnreadCount(0)
     }
+  }
+
+  const handleNotifClick = async (n) => {
+    const notifId = n._id || n.id
+    const meta = getNotifMeta(n.type)
+    if (!n.read && !n.isRead) {
+      await markNotificationAsRead(notifId).catch(() => {})
+      setUnreadCount((prev) => Math.max(0, prev - 1))
+      setNotifications((prev) =>
+        prev.map((item) =>
+          (item._id || item.id) === notifId ? { ...item, read: true, isRead: true } : item
+        )
+      )
+    }
+    setShowNotifications(false)
+    const target = meta.extractNav ? meta.extractNav(n.data) : meta.nav
+    onNavigate?.(target)
   }
 
   const toggleTheme = () => {
@@ -376,39 +434,86 @@ export default function AppNavbar({
             </button>
 
             {showNotifications && (
-              <div className="absolute right-0 mt-2 w-80 rounded-xl border border-surface-variant bg-surface-lowest p-4 shadow-level-3 dark:border-white/10 z-50 animate-in fade-in zoom-in-95 duration-150">
-                <div className="flex items-center justify-between border-b border-surface-variant/70 pb-3">
-                  <span className="font-display text-sm font-bold text-primary">Notifications</span>
+              <div className="absolute right-0 mt-2 w-96 max-w-[calc(100vw-2rem)] rounded-xl border border-surface-variant bg-surface-lowest shadow-level-3 dark:border-white/10 z-50 animate-in fade-in zoom-in-95 duration-150">
+                <div className="flex items-center justify-between border-b border-surface-variant/70 px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <span className="font-display text-sm font-bold text-primary">Notifications</span>
+                    {unreadCount > 0 && (
+                      <span className="rounded-full bg-error/10 px-1.5 py-px text-[10px] font-bold text-error">
+                        {unreadCount}
+                      </span>
+                    )}
+                  </div>
                   {unreadCount > 0 && (
                     <button
                       type="button"
                       onClick={handleMarkAllRead}
-                      className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
                     >
-                      Mark all as read
+                      Mark all read
                     </button>
                   )}
                 </div>
 
-                <div className="mt-3 space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                <div className="max-h-80 overflow-y-auto">
                   {notifications.length === 0 ? (
-                    <p className="py-6 text-center text-xs text-on-surface-variant">
+                    <p className="py-8 text-center text-xs text-on-surface-variant">
                       No notifications right now.
                     </p>
                   ) : (
-                    notifications.map((n) => (
-                      <div
-                        key={n._id || n.id}
-                        className={`rounded-lg p-2.5 text-xs transition-colors ${
-                          n.isRead ? 'bg-surface-low text-on-surface-variant' : 'bg-primary-container/20 border border-primary/20 text-on-surface'
-                        }`}
-                      >
-                        <p className="font-semibold text-primary">{n.title}</p>
-                        <p className="mt-0.5 leading-relaxed">{n.message}</p>
-                      </div>
-                    ))
+                    notifications.map((n) => {
+                      const meta = getNotifMeta(n.type)
+                      const Icon = meta.icon
+                      const isUnread = !n.read && !n.isRead
+                      return (
+                        <button
+                          key={n._id || n.id}
+                          type="button"
+                          onClick={() => handleNotifClick(n)}
+                          className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-low/80 cursor-pointer ${
+                            isUnread ? 'bg-primary/5' : ''
+                          }`}
+                        >
+                          <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full ${meta.color}`}>
+                            <Icon size={15} />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <p className={`text-xs truncate ${isUnread ? 'font-bold text-on-surface' : 'font-semibold text-on-surface-variant'}`}>
+                                {n.title}
+                              </p>
+                              {isUnread && <span className="size-1.5 shrink-0 rounded-full bg-primary" />}
+                            </div>
+                            <p className="mt-0.5 text-[11px] leading-relaxed text-on-surface-variant line-clamp-2">
+                              {n.message}
+                            </p>
+                            <div className="mt-1 flex items-center gap-2">
+                              {n.senderId?.name && (
+                                <span className="text-[10px] font-medium text-outline">
+                                  {n.senderId.name}
+                                </span>
+                              )}
+                              <span className="text-[10px] text-outline">{timeAgo(n.createdAt)}</span>
+                            </div>
+                          </div>
+                          <IconArrowRight size={14} className="mt-1 shrink-0 text-outline/50" />
+                        </button>
+                      )
+                    })
                   )}
                 </div>
+
+                {notifications.length > 0 && (
+                  <div className="border-t border-surface-variant/70 px-4 py-2.5">
+                    <button
+                      type="button"
+                      onClick={() => { setShowNotifications(false); onNavigate?.('profile') }}
+                      className="w-full text-center text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                    >
+                      View all notifications
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
