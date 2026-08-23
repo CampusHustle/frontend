@@ -85,7 +85,7 @@ describe('PostListingPage', () => {
     expect(await screen.findByText('Document Preview', {}, { timeout: 6000 })).toBeInTheDocument();
   },10000)
 
-  it('disables publishing until a title and subject are provided', async () => {
+  it('disables publishing until a title, subject, and document file are provided', async () => {
     const { user } = setup()
 
     expect(screen.getByRole('button', { name: 'Publish Tutorial' })).toBeDisabled()
@@ -94,14 +94,24 @@ describe('PostListingPage', () => {
     expect(screen.getByRole('button', { name: 'Publish Tutorial' })).toBeDisabled()
 
     await user.selectOptions(screen.getByLabelText('Subject Area'), 'Mathematics')
+    // Remains disabled without a document file
+    expect(screen.getByRole('button', { name: 'Publish Tutorial' })).toBeDisabled()
+
+    const fileInput = screen.getByTestId('file-upload-input')
+    await user.upload(fileInput, new File(['dummy content'], 'algebra.pdf', { type: 'application/pdf' }))
+
     expect(screen.getByRole('button', { name: 'Publish Tutorial' })).toBeEnabled()
   })
 
-  it('shows a confirmation when publishing a tutorial', async () => {
+  it('shows a confirmation when publishing a tutorial with uploaded file', async () => {
     const { user } = setup()
 
     await user.type(screen.getByLabelText('Tutorial Title'), 'Physics Lab Guide')
     await user.selectOptions(screen.getByLabelText('Subject Area'), 'Physics')
+
+    const fileInput = screen.getByTestId('file-upload-input')
+    await user.upload(fileInput, new File(['dummy physics content'], 'physics_guide.pdf', { type: 'application/pdf' }))
+
     await user.click(screen.getByRole('button', { name: 'Publish Tutorial' }))
 
     expect(screen.getByText('Tutorial published!')).toBeInTheDocument()

@@ -81,6 +81,12 @@ function EditProfileForm({ user, onClose, onSave }) {
       ? user.availability
       : ['Mon-9:00 AM', 'Wed-2:00 PM', 'Fri-9:00 AM'],
   )
+  const [phone, setPhone] = useState(user?.phone || '')
+  const [payoutBank, setPayoutBank] = useState(user?.payoutAccount?.bankName || '')
+  const [payoutAccountNumber, setPayoutAccountNumber] = useState(user?.payoutAccount?.accountNumber || '')
+  const [payoutAccountName, setPayoutAccountName] = useState(user?.payoutAccount?.accountName || '')
+  const [accountError, setAccountError] = useState('')
+  const isTutor = user?.role === 'tutor' || user?.isTutor === true
 
   const handlePhotoUpload = (e) => {
     const file = e.target.files?.[0]
@@ -116,6 +122,10 @@ function EditProfileForm({ user, onClose, onSave }) {
 
   const handleSubmit = (e) => {
     e.preventDefault()
+    if (isTutor && (!payoutBank || !payoutAccountNumber.trim() || !payoutAccountName.trim() || !phone.trim())) {
+      setAccountError('Tutor accounts must complete the Account Information section: bank name, account number, name on account, and phone number.')
+      return
+    }
     const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ')
     const updatedUser = {
       ...user,
@@ -130,6 +140,12 @@ function EditProfileForm({ user, onClose, onSave }) {
       skillsTeaching,
       skillsLearning,
       availability,
+      phone: phone.trim(),
+      payoutAccount: {
+        bankName: payoutBank,
+        accountNumber: payoutAccountNumber.trim(),
+        accountName: payoutAccountName.trim(),
+      },
     }
     onSave(updatedUser)
     onClose()
@@ -353,6 +369,79 @@ function EditProfileForm({ user, onClose, onSave }) {
             value={hourlyRate}
             onChange={(e) => setHourlyRate(e.target.value)}
           />
+        </div>
+
+        {/* Account Information */}
+        <div className="flex flex-col gap-2 rounded-xl border border-surface-variant bg-surface-low p-4">
+          <div className="flex items-center justify-between">
+            <label className={labelClass}>Account Information</label>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${isTutor ? 'bg-primary/10 text-primary' : 'bg-surface-container text-on-surface-variant'}`}>
+              {isTutor ? 'Required for tutors' : 'Optional'}
+            </span>
+          </div>
+          <p className="text-[11px] text-on-surface-variant">
+            Where you receive money when students buy your notes. Shown to buyers on the payment screen.
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="edit-payout-bank" className="text-[11px] font-semibold text-on-surface">
+                Bank Name {isTutor && <span className="text-error">*</span>}
+              </label>
+              <select
+                id="edit-payout-bank"
+                className={fieldClass}
+                value={payoutBank}
+                onChange={(e) => setPayoutBank(e.target.value)}
+              >
+                <option value="">Select bank</option>
+                {['CBE', 'BOA', 'Telebirr', 'Mpesa'].map((bank) => (
+                  <option key={bank} value={bank}>
+                    {bank}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="edit-payout-number" className="text-[11px] font-semibold text-on-surface">
+                Account Number {isTutor && <span className="text-error">*</span>}
+              </label>
+              <input
+                id="edit-payout-number"
+                className={fieldClass}
+                placeholder="e.g. 1000123456789"
+                value={payoutAccountNumber}
+                onChange={(e) => setPayoutAccountNumber(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="edit-payout-name" className="text-[11px] font-semibold text-on-surface">
+                Name on Account {isTutor && <span className="text-error">*</span>}
+              </label>
+              <input
+                id="edit-payout-name"
+                className={fieldClass}
+                placeholder="e.g. Daniel Gidey"
+                value={payoutAccountName}
+                onChange={(e) => setPayoutAccountName(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="edit-phone" className="text-[11px] font-semibold text-on-surface">
+                Phone Number {isTutor && <span className="text-error">*</span>}
+              </label>
+              <input
+                id="edit-phone"
+                type="tel"
+                className={fieldClass}
+                placeholder="e.g. 0911234567"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+            </div>
+          </div>
+          {accountError && (
+            <p className="text-[11px] font-medium text-error">{accountError}</p>
+          )}
         </div>
 
         {/* Skills & Subjects */}

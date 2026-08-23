@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   IconArrowRight,
   IconBold,
@@ -62,6 +63,7 @@ export default function PostListingScreen({
   initialNote,
 }) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const location = useLocation()
 
   const editingNote =
@@ -145,6 +147,11 @@ export default function PostListingScreen({
       return
     }
 
+    if (!documentFile && !isEditing) {
+      handleAction('Please upload a document file (PDF or image) before publishing.', 'error')
+      return
+    }
+
     const numericPriceValue = isPremium ? parseFloat(price) || 0 : 0
     if (isPremium && numericPriceValue <= 0) {
       handleAction('Please enter a valid premium price greater than 0 ETB.', 'error')
@@ -225,12 +232,7 @@ export default function PostListingScreen({
       formData.append('price', isPremium ? String(numericPriceValue) : '0')
       formData.append('previewPages', String(previewUrls.length > 0 ? previewUrls.length : 3))
 
-      const fileToUpload = documentFile || new File(
-        [`# ${trimmedTitle}\n\nCourse: ${trimmedSubject}\n\n${description.trim()}`],
-        `${trimmedTitle.replace(/[^a-zA-Z0-9]/g, '_')}_notes.pdf`,
-        { type: 'application/pdf' }
-      )
-      formData.append('file', fileToUpload)
+      formData.append('file', documentFile)
 
       if (coverImageFile) {
         formData.append('coverImage', coverImageFile)
@@ -241,12 +243,31 @@ export default function PostListingScreen({
         formData.append('coverImageUrl', coverPreviewUrl)
       }
 
+      if (Array.isArray(previewImageFiles) && previewImageFiles.length > 0) {
+        previewImageFiles.forEach((pfile) => {
+          if (pfile) {
+            formData.append('previewImages', pfile)
+          }
+        })
+      }
+
       setPublishStatus('processing')
       const response = await uploadNote(formData)
 
       clearInterval(progressInterval)
       setUploadProgress(100)
       setPublishStatus('success')
+
+      // Clean all input fields after completion
+      setTitle('')
+      setSubject('')
+      setDescription('')
+      setContentType('PDF Notes')
+      setIsPremium(false)
+      setPrice('')
+      setDocumentFile(null)
+      setCoverImageFile(null)
+      setPreviewImageFiles([])
 
       const savedNote = response?.note || {
         _id: response?._id || `note_${Date.now()}`,
@@ -265,6 +286,10 @@ export default function PostListingScreen({
       }
 
       onAddNote?.(savedNote)
+      // Refresh cached note lists so marketplace/profile show the new or edited note
+      queryClient.invalidateQueries({ queryKey: ['notes'] })
+      queryClient.invalidateQueries({ queryKey: ['my-notes'] })
+      queryClient.invalidateQueries({ queryKey: ['note'] })
       handleAction(!isPremium ? 'Tutorial published!' : 'Premium tutorial published!', 'success')
 
       // Redirect to marketplace after short celebration
@@ -290,7 +315,7 @@ export default function PostListingScreen({
 
   const isPublishing = publishStatus === 'uploading' || publishStatus === 'processing'
   const isPublishSuccess = publishStatus === 'success'
-  const publishDisabled = !title.trim() || !subject || isPublishing || isPublishSuccess
+  const publishDisabled = !title.trim() || !subject || (!isEditing && !documentFile) || isPublishing || isPublishSuccess
 
 
   return (
@@ -721,7 +746,7 @@ export default function PostListingScreen({
 
                       <span>
                         {isPublishSuccess
-                          ? 'Published Successfully! 🎉'
+                          ? 'Completed! 🎉'
                           : publishStatus === 'processing'
                           ? `Saving to Database (${uploadProgress}%)...`
                           : publishStatus === 'uploading'

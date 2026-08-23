@@ -1,4 +1,19 @@
 import { IconCircleCheckFilled, IconFileText } from '@tabler/icons-react'
+import { API_BASE_URL } from '../config/env.js'
+
+function resolveCoverUrl(url) {
+  if (!url || typeof url !== 'string') return null
+  if (
+    url.startsWith('http://') ||
+    url.startsWith('https://') ||
+    url.startsWith('blob:') ||
+    url.startsWith('data:')
+  ) {
+    return url
+  }
+  const base = (API_BASE_URL || 'http://localhost:5000').replace(/\/$/, '')
+  return `${base}${url.startsWith('/') ? url : `/${url}`}`
+}
 
 const AuthNoteCard = ({
   coverImage,
@@ -6,18 +21,24 @@ const AuthNoteCard = ({
   price,
   title,
   course,
+  description,
   authorAvatar,
   authorName,
 }) => {
+  const resolvedCover = resolveCoverUrl(coverImage)
+
   return (
     <div className="group relative flex w-full flex-col overflow-hidden rounded-xl border border-surface-variant bg-surface-lowest shadow-level-1 transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-level-2">
       {/* Top Image Area */}
       <div className="relative h-44 w-full overflow-hidden bg-surface-low flex items-center justify-center">
-        {coverImage ? (
+        {resolvedCover ? (
           <img
-            src={coverImage}
+            src={resolvedCover}
             alt={title || 'Note Cover'}
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none'
+            }}
           />
         ) : (
           <div className="h-full w-full flex items-center justify-center bg-gradient-to-br from-primary/10 via-surface-container to-secondary/10 text-primary">
@@ -43,9 +64,15 @@ const AuthNoteCard = ({
             {course || 'General Academic'}
           </div>
 
-          <h3 className="line-clamp-2 font-display text-base font-bold leading-snug text-primary transition-colors group-hover:text-primary-container">
+          <h3 className="line-clamp-1 font-display text-base font-bold leading-snug text-primary transition-colors group-hover:text-primary-container">
             {title || 'Untitled Note'}
           </h3>
+
+          {description ? (
+            <p className="mt-1.5 line-clamp-2 text-xs text-on-surface-variant leading-relaxed">
+              {description}
+            </p>
+          ) : null}
         </div>
 
         <div className="mt-4 flex items-center justify-between border-t border-surface-variant/60 pt-3">

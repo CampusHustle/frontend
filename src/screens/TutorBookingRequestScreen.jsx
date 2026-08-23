@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   IconCheck,
   IconX,
@@ -156,21 +157,20 @@ function RequestCard({ req, onRespond, onChat, loadingId }) {
 }
 
 export default function TutorBookingRequestScreen({ user, onLogout, onNavigate }) {
-  const [requests, setRequests] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
   const [activeTab, setActiveTab] = useState('all')
   const [actionLoading, setActionLoading] = useState(null)
   const [toast, setToast] = useState(null)
+  const queryClient = useQueryClient()
 
   const isTutor = user?.role === 'tutor' || user?.isTutor === true
 
-  const load = useCallback(async () => {
-    setError(null)
-    try {
+  const { data: requests = [], isLoading: loading, error, refetch } = useQuery({
+    queryKey: ['bookings', 'tutor-requests', user?._id || user?.id],
+    enabled: Boolean(isTutor),
+    queryFn: async () => {
       const res = await getUserBookings({ role: 'tutor' })
       const list = res?.data || res?.bookings || []
-      const formatted = list.map((b) => ({
+      return list.map((b) => ({
         ...b,
         id: b._id || b.id,
         studentName: b.studentId?.name || b.studentName || 'Student',
@@ -183,45 +183,8 @@ export default function TutorBookingRequestScreen({ user, onLogout, onNavigate }
         hourlyRate: b.price || b.hourlyRate || 35,
         status: b.status,
       }))
-      setRequests(formatted)
-    } catch (err) {
-      setError(err?.message || 'Failed to load booking requests.')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    let isMounted = true
-    getUserBookings({ role: 'tutor' })
-      .then((res) => {
-        if (!isMounted) return
-        const list = res?.data || res?.bookings || []
-        const formatted = list.map((b) => ({
-          ...b,
-          id: b._id || b.id,
-          studentName: b.studentId?.name || b.studentName || 'Student',
-          studentProfilePicUrl: b.studentId?.profilePicUrl || b.studentProfilePicUrl || '',
-          subject: b.subject || b.title || 'Tutoring Session',
-          message: b.message || '',
-          scheduledDate: b.availabilityId
-            ? `${b.availabilityId.dayOfWeek || ''} at ${b.availabilityId.startTime || ''}`.trim() || 'Upcoming Session'
-            : b.scheduledDate || b.time || 'Upcoming Session',
-          hourlyRate: b.price || b.hourlyRate || 35,
-          status: b.status,
-        }))
-        setRequests(formatted)
-      })
-      .catch((err) => {
-        if (isMounted) setError(err?.message || 'Failed to load booking requests.')
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false)
-      })
-    return () => {
-      isMounted = false
-    }
-  }, [])
+    },
+  })
 
   function showToast(msg) {
     setToast(msg)
@@ -235,9 +198,12 @@ export default function TutorBookingRequestScreen({ user, onLogout, onNavigate }
     try {
       const res = await updateBookingStatus(id, newStatus)
       const updatedData = res?.data || res?.booking || res
-      setRequests((prev) =>
-        prev.map((r) => (r.id === id ? { ...r, ...updatedData, status: newStatus } : r))
+      queryClient.setQueryData(
+        ['bookings', 'tutor-requests', user?._id || user?.id],
+        (prev = []) => prev.map((r) => (r.id === id ? { ...r, ...updatedData, status: newStatus } : r))
       )
+      // Keep the bookings screen in sync too
+      queryClient.invalidateQueries({ queryKey: ['bookings', user?._id || user?.id] })
       showToast(response === 'accept' ? 'Request accepted — student will be notified.' : 'Request declined.')
     } catch (err) {
       showToast(`Error: ${err?.message || 'Failed to process request'}`)
@@ -303,7 +269,7 @@ export default function TutorBookingRequestScreen({ user, onLogout, onNavigate }
 
             <button
               type="button"
-              onClick={load}
+              onClick={() => refetch()}
               aria-label="Refresh requests"
               className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant px-3 py-1.5 text-xs font-medium text-on-surface-variant transition-colors hover:text-primary cursor-pointer"
             >
@@ -369,8 +335,8 @@ export default function TutorBookingRequestScreen({ user, onLogout, onNavigate }
 
           {error && (
             <div role="alert" className="rounded-xl border border-error/30 bg-error/10 text-error px-4 py-3 text-sm flex items-center justify-between">
-              <span>{error}</span>
-              <button type="button" onClick={load} className="font-semibold text-xs underline cursor-pointer">
+              <span>{error?.message || 'Failed to load booking requests.'}</span>
+              <button type="button" onClick={() => refetch()} className="font-semibold text-xs underline cursor-pointer">
                 Retry
               </button>
             </div>

@@ -48,14 +48,14 @@ describe('NoteDetailPage & NotePaymentPage', () => {
       expect(screen.getByRole('heading', { name: /Reaction Mechanisms Masterclass/i })).toBeInTheDocument()
     })
 
-    expect(screen.getByText(/150 ETB/)).toBeInTheDocument()
+    expect(screen.getAllByText(/150 ETB/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText(/About these notes/i)).toBeInTheDocument()
     expect(screen.getByText(/Sarah Jenkins/i)).toBeInTheDocument()
 
-    const buyButton = screen.getByRole('button', { name: /Buy Now \(Make Payment\)/i })
+    const buyButton = screen.getByRole('button', { name: /Buy Note/i })
     expect(buyButton).toBeInTheDocument()
 
-    // Click Buy Now
+    // Click Buy Note
     await user.click(buyButton)
     expect(onNavigate).toHaveBeenCalledWith('/notes/note_123/payment')
   })

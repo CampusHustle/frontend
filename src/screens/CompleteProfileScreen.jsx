@@ -62,12 +62,14 @@ const headingClass = 'font-display mb-4 text-xl font-semibold text-primary'
 
 const SCHEDULE_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const SCHEDULE_TIMES = ['9:00 AM', '2:00 PM', '5:00 PM']
+const BANK_OPTIONS = ['CBE', 'BOA', 'Telebirr', 'Mpesa']
 
 export default function CompleteProfileScreen({ user, onFinish }) {
   const fileInputRef = useRef(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const effectiveUser = user || (typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('ch_session_user') || 'null') : null)
+  const isTutorRole = effectiveUser?.role === 'tutor' || effectiveUser?.isTutor === true
 
   const [form, setForm] = useState(() => {
     const parts = (effectiveUser?.name || '').split(' ')
@@ -83,6 +85,10 @@ export default function CompleteProfileScreen({ user, onFinish }) {
       skills: effectiveUser?.skillsLearning || [],
       subjects: effectiveUser?.skillsTeaching || [],
       hourlyRate: effectiveUser?.hourlyRate ? String(effectiveUser.hourlyRate) : '',
+      phone: effectiveUser?.phone || '',
+      payoutBank: effectiveUser?.payoutAccount?.bankName || '',
+      payoutAccountNumber: effectiveUser?.payoutAccount?.accountNumber || '',
+      payoutAccountName: effectiveUser?.payoutAccount?.accountName || '',
       availability: Array.isArray(effectiveUser?.availability) && effectiveUser.availability.length > 0
         ? effectiveUser.availability
         : ['Mon-9:00 AM', 'Wed-2:00 PM', 'Fri-9:00 AM'],
@@ -132,6 +138,11 @@ export default function CompleteProfileScreen({ user, onFinish }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    const isTutor = effectiveUser?.role === 'tutor' || effectiveUser?.isTutor === true
+    if (isTutor && (!form.payoutBank || !form.payoutAccountNumber.trim() || !form.payoutAccountName.trim() || !form.phone.trim())) {
+      setErrorMsg('Tutor accounts must complete the Account Information section: bank name, account number, name on account, and phone number.')
+      return
+    }
     setIsSubmitting(true)
     setErrorMsg('')
     try {
@@ -397,6 +408,83 @@ export default function CompleteProfileScreen({ user, onFinish }) {
                 <p className="mt-1 text-sm text-on-surface-variant">
                   Leave blank if you are only buying.
                 </p>
+              </div>
+            </section>
+
+            {/* Account Information (payout details shown to buyers on the payment screen) */}
+            <section className={`${sectionClass} space-y-4`}>
+              <div className="flex items-center justify-between">
+                <h2 className={headingClass}>Account Information</h2>
+                {isTutorRole ? (
+                  <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">
+                    Required for tutors
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-surface-container px-2 py-1 text-xs font-medium text-on-surface-variant">
+                    Optional
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-on-surface-variant">
+                Where you receive money when students buy your notes. This appears on the payment
+                screen for buyers.
+              </p>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="flex flex-col gap-1">
+                  <label className={labelClass} htmlFor="payoutBank">
+                    Bank Name {isTutorRole && <span className="text-error">*</span>}
+                  </label>
+                  <select
+                    id="payoutBank"
+                    className={fieldClass}
+                    value={form.payoutBank}
+                    onChange={set('payoutBank')}
+                  >
+                    <option value="">Select bank</option>
+                    {BANK_OPTIONS.map((bank) => (
+                      <option key={bank} value={bank}>
+                        {bank}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className={labelClass} htmlFor="payoutAccountNumber">
+                    Account Number {isTutorRole && <span className="text-error">*</span>}
+                  </label>
+                  <input
+                    id="payoutAccountNumber"
+                    className={fieldClass}
+                    placeholder="e.g. 1000123456789"
+                    value={form.payoutAccountNumber}
+                    onChange={set('payoutAccountNumber')}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className={labelClass} htmlFor="payoutAccountName">
+                    Name on Account {isTutorRole && <span className="text-error">*</span>}
+                  </label>
+                  <input
+                    id="payoutAccountName"
+                    className={fieldClass}
+                    placeholder="e.g. Daniel Gidey"
+                    value={form.payoutAccountName}
+                    onChange={set('payoutAccountName')}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className={labelClass} htmlFor="phone">
+                    Phone Number {isTutorRole && <span className="text-error">*</span>}
+                  </label>
+                  <input
+                    id="phone"
+                    type="tel"
+                    className={fieldClass}
+                    placeholder="e.g. 0911234567"
+                    value={form.phone}
+                    onChange={set('phone')}
+                  />
+                </div>
               </div>
             </section>
 

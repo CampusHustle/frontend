@@ -1,29 +1,59 @@
 import { useState, useMemo, useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import AuthFiltersSidebar from '../components/AuthFiltersSidebar.jsx'
 import AuthNotesMarketplace from '../components/AuthNotesMarketplace.jsx'
 import Footer from '../components/Footer.jsx'
 import AppNavbar from '../components/AppNavbar.jsx'
 import { searchNotes } from '../api/noteApi.js'
+import { queryKeys } from '../api/queryClient.js'
+
+import { API_BASE_URL } from '../config/env.js'
 
 const VISIBLE_STEP = 6
+
+function useDebouncedValue(value, delay = 250) {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delay)
+    return () => clearTimeout(timer)
+  }, [value, delay])
+  return debounced
+}
+
+function resolveAssetUrl(url) {
+  if (!url || typeof url !== 'string') return null
+  if (
+    url.startsWith('http://') ||
+    url.startsWith('https://') ||
+    url.startsWith('blob:') ||
+    url.startsWith('data:')
+  ) {
+    return url
+  }
+  const base = (API_BASE_URL || 'http://localhost:5000').replace(/\/$/, '')
+  return `${base}${url.startsWith('/') ? url : `/${url}`}`
+}
 
 function formatNote(n) {
   const tutor = n.tutorId || {}
   const priceNum = typeof n.price === 'number' ? n.price : typeof n.numericPrice === 'number' ? n.numericPrice : 0
+  const rawCover = n.coverImageUrl || n.coverImage || (n.fileUrl && /\.(jpg|jpeg|png|webp|gif)$/i.test(n.fileUrl) ? n.fileUrl : null)
+
   return {
     id: n._id || n.id,
     _id: n._id || n.id,
     title: n.title || 'Untitled Note',
     course: n.course || 'General',
     description: n.description || '',
-    fileUrl: n.fileUrl || '',
+    fileUrl: resolveAssetUrl(n.fileUrl) || n.fileUrl || '',
     numericPrice: priceNum,
     price: priceNum === 0 ? 'Free' : `${priceNum} ETB`,
     contentType: n.contentType || (n.fileUrl?.endsWith('.pdf') ? 'PDF NOTES' : 'Study Notes'),
     department: n.department || tutor.department || tutor.university || 'General',
     authorName: tutor.name || n.authorName || 'Campus Contributor',
-    authorAvatar: tutor.profilePicUrl || n.authorAvatar || null,
-    coverImage: n.coverImage || null,
+    authorAvatar: resolveAssetUrl(tutor.profilePicUrl || n.authorAvatar) || null,
+    coverImage: resolveAssetUrl(rawCover),
+    coverImageUrl: resolveAssetUrl(rawCover),
     previewPages: n.previewPages || 3,
     purchaseCount: n.purchaseCount || 0,
     createdAt: n.createdAt || new Date().toISOString(),
@@ -37,50 +67,34 @@ export default function MarketplaceScreen({ user, onLogout, onNavigate, availabl
   const [maxPrice, setMaxPrice] = useState(500)
   const [sortBy, setSortBy] = useState('Recommended')
   const [visibleCount, setVisibleCount] = useState(VISIBLE_STEP)
-  const [dbNotes, setDbNotes] = useState([])
-  const [isLoading, setIsLoading] = useState(true)
 
-  // Load real notes from DB
-  useEffect(() => {
-    let isMounted = true
+  // Debounced filter params — each distinct combination is cached separately
+  const debouncedSearch = useDebouncedValue(searchQuery)
+  const searchParams = useMemo(() => ({
+    q: debouncedSearch.trim() || undefined,
+    department: selectedDepts.length === 1 ? selectedDepts[0] : undefined,
+    maxPrice: maxPrice < 500 ? maxPrice : undefined,
+    sortBy:
+      sortBy === 'Price: Low to High'
+        ? 'price_asc'
+        : sortBy === 'Price: High to Low'
+        ? 'price_desc'
+        : 'newest',
+  }), [debouncedSearch, selectedDepts, maxPrice, sortBy])
 
-    const timer = setTimeout(async () => {
-      try {
-        const res = await searchNotes({
-          q: searchQuery.trim() || undefined,
-          department: selectedDepts.length === 1 ? selectedDepts[0] : undefined,
-          maxPrice: maxPrice < 500 ? maxPrice : undefined,
-          sortBy:
-            sortBy === 'Price: Low to High'
-              ? 'price_asc'
-              : sortBy === 'Price: High to Low'
-              ? 'price_desc'
-              : 'newest',
-        })
-        if (isMounted) {
-          const notesArr = Array.isArray(res?.notes)
-            ? res.notes
-            : Array.isArray(res?.data)
-            ? res.data
-            : []
-          setDbNotes(notesArr.map(formatNote))
-        }
-      } catch {
-        if (isMounted) {
-          setDbNotes([])
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoading(false)
-        }
-      }
-    }, 200)
-
-    return () => {
-      isMounted = false
-      clearTimeout(timer)
-    }
-  }, [searchQuery, selectedDepts, maxPrice, sortBy])
+  const { data: dbNotes = [], isLoading } = useQuery({
+    queryKey: queryKeys.notes(searchParams),
+    queryFn: async () => {
+      const res = await searchNotes(searchParams)
+      const notesArr = Array.isArray(res?.notes)
+        ? res.notes
+        : Array.isArray(res?.data)
+        ? res.data
+        : []
+      return notesArr.map(formatNote)
+    },
+    placeholderData: (prev) => prev,
+  })
 
   const handleDeptToggle = (dept) => {
     setSelectedDepts((prev) =>

@@ -18,6 +18,12 @@ export function profileFromForm(form) {
     skillsTeaching: form.subjects || [],
     hourlyRate: form.hourlyRate ? Number(form.hourlyRate) : 0,
     availability: form.availability || [],
+    phone: form.phone?.trim() || '',
+    payoutAccount: {
+      bankName: form.payoutBank || '',
+      accountNumber: form.payoutAccountNumber?.trim() || '',
+      accountName: form.payoutAccountName?.trim() || '',
+    },
     isProfileComplete: true,
   }
 }

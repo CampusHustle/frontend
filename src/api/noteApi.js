@@ -38,12 +38,49 @@ export async function uploadNote(formData) {
 }
 
 /**
- * Initiates purchase of a note by noteId
+ * Submits a manual payment confirmation for a paid note.
+ *
+ * Sends a multipart/form-data payload with the transfer details and receipt
+ * proof. The purchase starts as 'pending' and unlocks only after the selling
+ * tutor or an admin verifies it.
+ *
  * @param {string} noteId
+ * @param {Object} confirmation
+ * @param {string} confirmation.transactionRef - Transfer reference/SMS code.
+ * @param {string} confirmation.paymentMethod - 'telebirr' | 'cbe' | 'boa' | 'other'.
+ * @param {File} confirmation.receipt - Screenshot or PDF slip of the transfer.
+ * @param {string} [confirmation.payerName] - Name shown on the transfer.
+ * @param {string} [confirmation.payerPhone] - Payer phone number.
  * @returns {Promise<{ success: boolean, message: string, purchase?: Object }>}
  */
-export async function purchaseNote(noteId) {
-  return apiClient.post(API_ENDPOINTS.NOTES.PURCHASE(noteId), {})
+export async function purchaseNote(noteId, confirmation) {
+  const formData = new FormData()
+  formData.append('transactionRef', confirmation.transactionRef)
+  formData.append('paymentMethod', confirmation.paymentMethod)
+  if (confirmation.payerName) formData.append('payerName', confirmation.payerName)
+  if (confirmation.payerPhone) formData.append('payerPhone', confirmation.payerPhone)
+  formData.append('receipt', confirmation.receipt)
+  return apiClient.post(API_ENDPOINTS.NOTES.PURCHASE(noteId), formData)
+}
+
+/**
+ * Retrieves purchases awaiting verification across the authenticated tutor's notes
+ * @param {{ status?: 'pending'|'completed'|'failed' }} [params]
+ * @returns {Promise<{ success: boolean, count: number, purchases?: Array }>}
+ */
+export async function getIncomingPurchases(params = {}) {
+  return apiClient.get(API_ENDPOINTS.NOTES.INCOMING_PURCHASES, { params })
+}
+
+/**
+ * Verifies ('completed') or rejects ('failed') a student's manual payment.
+ * Only the selling tutor or an admin may decide; completing grants download access.
+ * @param {string} purchaseId
+ * @param {'completed'|'failed'} status
+ * @returns {Promise<{ success: boolean, message: string, purchase?: Object }>}
+ */
+export async function updatePurchaseStatus(purchaseId, status) {
+  return apiClient.patch(API_ENDPOINTS.NOTES.PURCHASE_STATUS(purchaseId), { status })
 }
 
 /**
